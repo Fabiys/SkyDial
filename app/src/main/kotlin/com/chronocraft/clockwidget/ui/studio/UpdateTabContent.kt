@@ -1,7 +1,12 @@
 package com.chronocraft.clockwidget.ui.studio
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,11 +27,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,8 +39,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +59,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.chronocraft.clockwidget.BuildConfig
 import com.chronocraft.clockwidget.R
 import com.chronocraft.clockwidget.ui.components.AuroraGlassCard
@@ -79,8 +83,7 @@ fun UpdateTabContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var settings by remember { mutableStateOf(UpdateStore.getSettings(context)) }
-    var githubRepoDraft by remember { mutableStateOf(settings.githubRepo) }
+    val settings = remember { UpdateStore.getSettings(context) }
 
     var isChecking by remember { mutableStateOf(false) }
     var isDownloading by remember { mutableStateOf(false) }
@@ -89,23 +92,27 @@ fun UpdateTabContent(
     var isUpToDate by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf("Нажмите «Обновить приложение», чтобы проверить свежую версию на GitHub") }
 
-    fun saveAndGetSettings(): UpdateSettings {
-        val next = UpdateSettings(
-            githubRepo = githubRepoDraft.trim().ifBlank { UpdateSettings.DEFAULT_GITHUB_REPO }
+    var notificationsAllowed by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         )
-        settings = next
-        githubRepoDraft = next.githubRepo
-        UpdateStore.saveSettings(context, next)
-        return next
+    }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationsAllowed = granted
+        if (granted) {
+            onShowMessage("Push-уведомления об обновлениях включены")
+        }
     }
 
     fun triggerCheck(autoInstallIfNewer: Boolean = false) {
-        val currentSettings = saveAndGetSettings()
         scope.launch {
             isChecking = true
             isUpToDate = false
             statusMessage = "Проверяю релизы на GitHub..."
-            when (val res = AppUpdateManager.checkForUpdate(currentSettings)) {
+            when (val res = AppUpdateManager.checkForUpdate(settings)) {
                 is UpdateCheckResult.UpdateAvailable -> {
                     foundRelease = res.release
                     isUpToDate = false
@@ -205,7 +212,6 @@ fun UpdateTabContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // Official SkyDial App Icon Badge
                         Box(
                             modifier = Modifier
                                 .size(64.dp)
@@ -358,21 +364,21 @@ fun UpdateTabContent(
                     modifier = Modifier.weight(1f)
                 )
                 UpdateInfoTile(
-                    label = "GitHub Releases",
+                    label = "Статус",
                     value = when {
                         isDownloading -> "${(downloadProgress * 100).roundToInt()}%"
                         isUpToDate -> "Актуально"
                         foundRelease?.isNewerThanInstalled == true -> "v${foundRelease?.versionName}"
                         else -> "Готов"
                     },
-                    caption = settings.githubRepo,
+                    caption = "GitHub Releases",
                     accent = if (foundRelease?.isNewerThanInstalled == true) AuraCyan else AuraMint,
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        // GitHub Releases Card
+        // Clean GitHub & Push Notifications Card (no raw repo text field!)
         item {
             AuroraGlassCard(cornerRadius = 24.dp) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -387,7 +393,7 @@ fun UpdateTabContent(
                             modifier = Modifier.size(19.dp)
                         )
                         Text(
-                            text = "Репозиторий GitHub",
+                            text = "Автообновления GitHub",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -399,76 +405,58 @@ fun UpdateTabContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.65f)
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
 
-                    OutlinedTextField(
-                        value = githubRepoDraft,
-                        onValueChange = { githubRepoDraft = it },
-                        placeholder = { Text(UpdateSettings.DEFAULT_GITHUB_REPO) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AuraLime,
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (!notificationsAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AuraLime.copy(alpha = 0.16f),
+                                contentColor = AuraLime
+                            ),
+                            border = BorderStroke(1.dp, AuraLime.copy(alpha = 0.55f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsActive,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Разрешить push-уведомления", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    OutlinedButton(
+                        onClick = {
+                            val url = "https://github.com/${UpdateSettings.DEFAULT_GITHUB_REPO}/releases"
+                            try {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                )
+                            } catch (_: Exception) {
+                                onShowMessage("Не удалось открыть браузер")
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                saveAndGetSettings()
-                                triggerCheck(autoInstallIfNewer = false)
-                            },
-                            enabled = !isChecking && !isDownloading,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, AuraLime.copy(alpha = 0.45f)),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = null,
-                                tint = AuraLime,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Проверить", color = AuraLime)
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                val repo = saveAndGetSettings().githubRepo
-                                val url = "https://github.com/$repo/releases"
-                                try {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        }
-                                    )
-                                } catch (_: Exception) {
-                                    onShowMessage("Не удалось открыть браузер")
-                                }
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.OpenInNew,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("GitHub", color = Color.White)
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("GitHub", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

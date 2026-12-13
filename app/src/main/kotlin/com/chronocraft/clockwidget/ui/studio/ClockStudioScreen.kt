@@ -276,6 +276,22 @@ fun ClockStudioScreen(
         }
     }
 
+    // Request Android 13+ notification permission once so update push notifications work out of the box
+    val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(Unit) {
+        if (!isWidgetConfigMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
     // Silent background check for app updates (GitHub Releases) on start
     LaunchedEffect(Unit) {
         if (!isWidgetConfigMode) {
