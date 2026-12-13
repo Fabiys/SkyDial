@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Classic twin-bell alarm clock with two top bells, two bottom feet, and clear clock hands -->
+    <!-- Left bell -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3.2,6.4 C2.1,5.2 2.4,3.3 3.9,2.5 C5.3,1.7 7.1,2.2 7.8,3.6 L3.2,6.4 Z" />
+    <!-- Right bell -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M20.8,6.4 C21.9,5.2 21.6,3.3 20.1,2.5 C18.7,1.7 16.9,2.2 16.2,3.6 L20.8,6.4 Z" />
+    <!-- Outer body ring -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,4.5 C7.31,4.5 3.5,8.31 3.5,13 C3.5,17.69 7.31,21.5 12,21.5 C16.69,21.5 20.5,17.69 20.5,13 C20.5,8.31 16.69,4.5 12,4.5 Z M12,19.3 C8.52,19.3 5.7,16.48 5.7,13 C5.7,9.52 8.52,6.7 12,6.7 C15.48,6.7 18.3,9.52 18.3,13 C18.3,16.48 15.48,19.3 12,19.3 Z" />
+    <!-- Clock hands -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.9,8.5 L11.1,8.5 L11.1,13.6 L15.4,16.1 L16.3,14.5 L12.9,12.6 Z" />
+    <!-- Left & right bottom feet -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6.4,19.6 L4.6,22.2 L6.6,22.8 L8.2,20.5 Z M17.6,19.6 L19.4,22.2 L17.4,22.8 L15.8,20.5 Z" />
+</vector>

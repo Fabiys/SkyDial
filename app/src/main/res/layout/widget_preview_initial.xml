@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:minWidth="260dp"
+    android:minHeight="120dp"
+    android:background="@drawable/widget_preview_bg"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-black"
+        android:includeFontPadding="false"
+        android:singleLine="true"
+        android:text="16:45"
+        android:textColor="#FFFFFFFF"
+        android:textSize="48sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/widget_date_pill_bg"
+        android:fontFamily="sans-serif-medium"
+        android:paddingLeft="12dp"
+        android:paddingTop="4dp"
+        android:paddingRight="12dp"
+        android:paddingBottom="4dp"
+        android:singleLine="true"
+        android:text="ВС, 13 ДЕК  •  ⛅ +18°  •  ⏰ 07:30"
+        android:textColor="#FFA8FF70"
+        android:textSize="12sp" />
+
+</LinearLayout>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer luminous clock ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,24 A30,30 0 1,1 53.99,24 Z"
+        android:strokeWidth="3.5"
+        android:strokeColor="#D0BCFF" />
+    <!-- 12, 3, 6, 9 cardinal ticks -->
+    <path
+        android:pathData="M54,29 L54,34 M79,54 L74,54 M54,79 L54,74 M29,54 L34,54"
+        android:strokeWidth="2.8"
+        android:strokeColor="#7DD3FC"
+        android:strokeLineCap="round" />
+    <!-- Hour hand -->
+    <path
+        android:pathData="M54,54 L54,38"
+        android:strokeWidth="4.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Minute hand -->
+    <path
+        android:pathData="M54,54 L67,46"
+        android:strokeWidth="3.2"
+        android:strokeColor="#FF8FAB"
+        android:strokeLineCap="round" />
+    <!-- Center hub -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,50.5 A3.5,3.5 0 1,1 53.99,50.5 Z" />
+</vector>

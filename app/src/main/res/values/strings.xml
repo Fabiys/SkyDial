@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">SkyDial</string>
+    <string name="widget_clock_label">SkyDial — Часы</string>
+    <string name="widget_clock_description">40 дизайнерских стилей часов, 24 шрифта, Яндекс.Погода и будильник</string>
+</resources>
