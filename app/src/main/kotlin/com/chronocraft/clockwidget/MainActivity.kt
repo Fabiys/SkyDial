@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
         requestedTab = intent?.getIntExtra(EXTRA_INITIAL_TAB, 0) ?: 0
         val initialConfig = WidgetConfigStore.getActiveHomeWidgetConfig(this)
         com.chronocraft.clockwidget.widget.ClockTickService.ensureRunning(this)
+        com.chronocraft.clockwidget.widget.WidgetUpdateScheduler.schedulePeriodicUpdateCheck(this)
 
         setContent {
             ChronoCraftTheme {

@@ -22,7 +22,7 @@ object UpdateNotifier {
 
     private const val CHANNEL_ID = "skydial_updates"
     private const val NOTIFICATION_ID = 4207
-    private const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L // 6 hours
+    private const val CHECK_INTERVAL_MS = 3L * 60L * 60L * 1000L // 3 hours
 
     suspend fun checkAndNotifyIfDue(context: Context, forceCheck: Boolean = false): ReleaseInfo? {
         val now = System.currentTimeMillis()

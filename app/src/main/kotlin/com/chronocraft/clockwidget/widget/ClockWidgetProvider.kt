@@ -57,6 +57,17 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 }
             }
 
+            WidgetUpdateScheduler.ACTION_CHECK_UPDATE -> {
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        com.chronocraft.clockwidget.update.UpdateNotifier.checkAndNotifyIfDue(context)
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
+
             WidgetUpdateScheduler.ACTION_MINUTE_TICK,
             AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED,
             Intent.ACTION_TIME_CHANGED,

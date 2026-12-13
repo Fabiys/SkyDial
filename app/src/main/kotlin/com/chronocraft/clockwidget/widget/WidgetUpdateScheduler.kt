@@ -12,10 +12,13 @@ import com.chronocraft.clockwidget.model.ClockRenderMode
 
 object WidgetUpdateScheduler {
     const val ACTION_MINUTE_TICK = "com.chronocraft.clockwidget.ACTION_MINUTE_TICK"
+    const val ACTION_CHECK_UPDATE = "com.chronocraft.clockwidget.ACTION_CHECK_UPDATE"
     private const val REQUEST_CODE_TICK = 4201
+    private const val REQUEST_CODE_UPDATE_CHECK = 4202
 
     fun syncSchedule(context: Context) {
         val appContext = context.applicationContext
+        schedulePeriodicUpdateCheck(appContext)
         val manager = AppWidgetManager.getInstance(appContext)
         val ids = manager.getAppWidgetIds(ComponentName(appContext, ClockWidgetProvider::class.java))
 
@@ -57,6 +60,28 @@ object WidgetUpdateScheduler {
         } catch (_: SecurityException) {
             alarmManager.setWindow(AlarmManager.RTC, nextMinute, 10_000L, pendingIntent)
         }
+    }
+
+    fun schedulePeriodicUpdateCheck(context: Context) {
+        val appContext = context.applicationContext
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(appContext, ClockWidgetProvider::class.java).apply {
+            action = ACTION_CHECK_UPDATE
+        }
+        val pi = PendingIntent.getBroadcast(
+            appContext,
+            REQUEST_CODE_UPDATE_CHECK,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val intervalMs = 3L * 60L * 60L * 1000L // every 3 hours
+        val triggerAt = System.currentTimeMillis() + intervalMs
+        alarmManager.setInexactRepeating(
+            AlarmManager.RTC_WAKEUP,
+            triggerAt,
+            intervalMs,
+            pi
+        )
     }
 
     fun cancel(context: Context) {

@@ -406,8 +406,29 @@ fun UpdateTabContent(
                         color = Color.White.copy(alpha = 0.65f)
                     )
 
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    val pm = remember(context) {
+                        context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                    }
+                    var ignoringBattery by remember {
+                        mutableStateOf(pm?.isIgnoringBatteryOptimizations(context.packageName) == true)
+                    }
+                    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+                        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                                ignoringBattery = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+                                notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(obs)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+                    }
+
+                    // Permission status: Push notifications
                     if (!notificationsAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             onClick = {
                                 notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -428,9 +449,46 @@ fun UpdateTabContent(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Разрешить push-уведомления", fontWeight = FontWeight.SemiBold)
                         }
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    // Permission status: Unrestricted background battery (for reliable background update pushes & clock tick)
+                    if (!ignoringBattery) {
+                        OutlinedButton(
+                            onClick = {
+                                try {
+                                    val intent = Intent(
+                                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        Uri.parse("package:${context.packageName}")
+                                    ).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    try {
+                                        context.startActivity(
+                                            Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                        )
+                                    } catch (_: Exception) {
+                                        onShowMessage("Откройте настройки батареи для SkyDial")
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, AuraCyan.copy(alpha = 0.55f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Разрешить работу в фоне (без ограничений)",
+                                color = AuraCyan,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
 
                     OutlinedButton(
                         onClick = {
