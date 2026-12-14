@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -672,9 +673,11 @@ private fun GalleryHomeTab(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 4. Sticky Frosted Translucent Category Pills with clean side ‹ / › buttons (never overlapping text!)
+        // 4. Sticky Frosted Translucent Category Pills with smooth pixel-stepped ‹ / › buttons
         val catListState = androidx.compose.foundation.lazy.rememberLazyListState()
         val catScope = rememberCoroutineScope()
+        val catDensity = androidx.compose.ui.platform.LocalDensity.current
+        val catScrollStepPx = remember(catDensity) { with(catDensity) { 200.dp.toPx() } }
         val canScrollFwd by remember {
             androidx.compose.runtime.derivedStateOf { catListState.canScrollForward }
         }
@@ -695,8 +698,7 @@ private fun GalleryHomeTab(
                         .border(1.dp, AuraLime.copy(alpha = 0.55f), CircleShape)
                         .clickable {
                             catScope.launch {
-                                val prev = (catListState.firstVisibleItemIndex - 2).coerceAtLeast(0)
-                                catListState.animateScrollToItem(prev)
+                                catListState.animateScrollBy(-catScrollStepPx)
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -758,9 +760,7 @@ private fun GalleryHomeTab(
                         .border(1.dp, AuraLime.copy(alpha = 0.7f), CircleShape)
                         .clickable {
                             catScope.launch {
-                                val next = (catListState.firstVisibleItemIndex + 2)
-                                    .coerceAtMost(ClockCategory.entries.lastIndex)
-                                catListState.animateScrollToItem(next)
+                                catListState.animateScrollBy(catScrollStepPx)
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -1219,9 +1219,11 @@ private fun EditorStudioTab(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 5 Scrollable Editor Sub-Tabs with clean non-overlapping ‹ › buttons
+        // 5 Scrollable Editor Sub-Tabs with smooth pixel-stepped ‹ › buttons
         val subTabListState = androidx.compose.foundation.lazy.rememberLazyListState()
         val subTabScope = rememberCoroutineScope()
+        val subTabDensity = androidx.compose.ui.platform.LocalDensity.current
+        val subTabScrollStepPx = remember(subTabDensity) { with(subTabDensity) { 180.dp.toPx() } }
         val canScrollLeft by remember { androidx.compose.runtime.derivedStateOf { subTabListState.canScrollBackward } }
         val canScrollRight by remember { androidx.compose.runtime.derivedStateOf { subTabListState.canScrollForward } }
 
@@ -1239,8 +1241,7 @@ private fun EditorStudioTab(
                         .border(1.dp, AuraLime.copy(alpha = 0.65f), CircleShape)
                         .clickable {
                             subTabScope.launch {
-                                val target = (subTabListState.firstVisibleItemIndex - 1).coerceAtLeast(0)
-                                subTabListState.animateScrollToItem(target)
+                                subTabListState.animateScrollBy(-subTabScrollStepPx)
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -1323,8 +1324,7 @@ private fun EditorStudioTab(
                         .border(1.dp, AuraLime.copy(alpha = 0.65f), CircleShape)
                         .clickable {
                             subTabScope.launch {
-                                val target = (subTabListState.firstVisibleItemIndex + 2).coerceAtMost(subTabs.lastIndex)
-                                subTabListState.animateScrollToItem(target)
+                                subTabListState.animateScrollBy(subTabScrollStepPx)
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -2152,9 +2152,10 @@ private fun LabeledSlider(
 }
 
 @Composable
-private fun ShimmeringFontHeadline(
+internal fun ShimmeringFontHeadline(
     text: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    baseFontSizeSp: Float = 19f
 ) {
     val cyrillicFonts = remember {
         listOf(
@@ -2213,7 +2214,11 @@ private fun ShimmeringFontHeadline(
                 text = text,
                 style = androidx.compose.ui.text.TextStyle(
                     brush = shimmerBrush,
-                    fontSize = if (activeFont == ClockFontStyle.CAVEAT) 22.sp else 19.sp,
+                    fontSize = when (activeFont) {
+                        ClockFontStyle.CAVEAT -> (baseFontSizeSp + 3f).sp
+                        ClockFontStyle.LOBSTER, ClockFontStyle.RUSSO_ONE -> (baseFontSizeSp - 1.5f).sp
+                        else -> baseFontSizeSp.sp
+                    },
                     lineHeight = 30.sp,
                     fontWeight = if (activeFont == ClockFontStyle.MODERN_SANS) FontWeight.Light else FontWeight.Normal,
                     fontFamily = family,

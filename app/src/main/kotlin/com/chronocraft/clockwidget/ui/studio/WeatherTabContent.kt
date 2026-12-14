@@ -161,39 +161,38 @@ fun WeatherTabContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        // Compact header
+        // Shimmering SkyDial Weather Header + Yandex attribution
         item {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
+                    .padding(top = 2.dp)
             ) {
-                Column {
+                ShimmeringFontHeadline(
+                    text = "Погода SkyDial",
+                    baseFontSizeSp = 24f
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "Яндекс Погода",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Light,
-                        color = Color.White,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Text(
-                        text = if (weatherSettings.locationMode == WeatherLocationMode.GEOLOCATION) {
-                            "По геолокации • ${weatherData?.cityName ?: weatherSettings.cityName}"
-                        } else {
-                            weatherSettings.cityName
-                        },
+                        text = "Информация предоставлена Yandex.ru",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.65f)
+                        color = Color.White.copy(alpha = 0.65f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                }
-                weatherData?.let { w ->
-                    Text(
-                        text = "Обн. " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(w.updatedAtMillis)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AuraLime.copy(alpha = 0.85f)
-                    )
+                    weatherData?.let { w ->
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Обн. " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(w.updatedAtMillis)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AuraLime.copy(alpha = 0.85f)
+                        )
+                    }
                 }
             }
         }
