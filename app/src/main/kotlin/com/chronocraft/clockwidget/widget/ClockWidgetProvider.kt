@@ -221,9 +221,10 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.S
 
             val isWeeklyCanvas = config.showWeeklyWeather || config.style.defaultShowWeekly
+            val isStackedCanvas = !isWeeklyCanvas && config.style == ClockStyle.STACKED_POSTER
             val views = when {
                 isCanvasMode ->
-                    buildCanvasWidget(context, widthPx, heightPx, config, weather, alarmLabel, isWeeklyCanvas).also { v ->
+                    buildCanvasWidget(context, widthPx, heightPx, config, weather, alarmLabel, isWeeklyCanvas, isStackedCanvas).also { v ->
                         v.setOnClickPendingIntent(R.id.zone_clock, clockPendingIntent)
                         if (config.showDate && datePendingIntent != null) {
                             v.setOnClickPendingIntent(R.id.zone_date, datePendingIntent)
@@ -244,6 +245,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 config.style.renderMode == ClockRenderMode.NATIVE_ANALOG ->
                     buildNativeAnalogWidget(context, widthPx, heightPx, config, weather, alarmLabel).also { v ->
                         v.setOnClickPendingIntent(R.id.widget_root, clockPendingIntent)
+                        v.setOnClickPendingIntent(R.id.widget_analog_clock, clockPendingIntent)
                         if (datePendingIntent != null) v.setOnClickPendingIntent(R.id.widget_date_clock, datePendingIntent)
                         v.setOnClickPendingIntent(R.id.widget_weather_group, weatherPendingIntent)
                         v.setOnClickPendingIntent(R.id.widget_alarm_group, alarmPendingIntent)
@@ -284,9 +286,14 @@ class ClockWidgetProvider : AppWidgetProvider() {
             config: ClockWidgetConfig,
             weather: WeatherData?,
             alarmLabel: String?,
-            isWeeklyCanvas: Boolean = false
+            isWeeklyCanvas: Boolean = false,
+            isStackedCanvas: Boolean = false
         ): RemoteViews {
-            val layoutId = if (isWeeklyCanvas) R.layout.widget_canvas_weekly else R.layout.widget_canvas
+            val layoutId = when {
+                isWeeklyCanvas -> R.layout.widget_canvas_weekly
+                isStackedCanvas -> R.layout.widget_canvas_stacked
+                else -> R.layout.widget_canvas
+            }
             val views = RemoteViews(context.packageName, layoutId)
             val bitmap = ClockCanvasRenderer.renderFullBitmap(
                 context = context,
@@ -636,13 +643,20 @@ class ClockWidgetProvider : AppWidgetProvider() {
         }
 
         private fun buildCalendarPendingIntent(context: Context, appWidgetId: Int): PendingIntent {
-            // Prefer CATEGORY_APP_CALENDAR FIRST so Android opens the user's chosen default calendar app
-            // (Yandex Calendar, Google Calendar, Samsung/Mi Calendar, Business Calendar, etc.)
-            val calCategoryIntent = Intent.makeMainSelectorActivity(
-                Intent.ACTION_MAIN,
-                Intent.CATEGORY_APP_CALENDAR
-            ).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val pm = context.packageManager
+            val calSelector = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_APP_CALENDAR)
+            }
+            // Resolve user's chosen default calendar app into a direct explicit Intent (100% reliable on HyperOS/Android 12+)
+            val resolvedCal = pm.resolveActivity(calSelector, 0)
+            val explicitCalIntent = resolvedCal?.activityInfo?.let { info ->
+                if (info.packageName != "android" && info.name.isNotBlank()) {
+                    Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_LAUNCHER)
+                        component = ComponentName(info.packageName, info.name)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                    }
+                } else null
             }
             val calTimeUri = CalendarContract.CONTENT_URI.buildUpon()
                 .appendPath("time")
@@ -651,10 +665,16 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val calViewIntent = Intent(Intent.ACTION_VIEW, calTimeUri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            val calCategoryFallback = Intent.makeMainSelectorActivity(
+                Intent.ACTION_MAIN,
+                Intent.CATEGORY_APP_CALENDAR
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             val intent = when {
-                context.packageManager.resolveActivity(calCategoryIntent, 0) != null -> calCategoryIntent
-                context.packageManager.resolveActivity(calViewIntent, 0) != null -> calViewIntent
-                else -> calCategoryIntent
+                explicitCalIntent != null -> explicitCalIntent
+                pm.resolveActivity(calViewIntent, 0) != null -> calViewIntent
+                else -> calCategoryFallback
             }
             return PendingIntent.getActivity(
                 context,

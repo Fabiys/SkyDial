@@ -572,250 +572,252 @@ private fun GalleryHomeTab(
         else ClockStyle.entries.filter { it.category == selectedCategory }
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 108.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 18.dp)
     ) {
-        // 1. Shimmering Single-Line Headline smoothly morphing across our clock fonts!
-        item(span = { GridItemSpan(2) }) {
-            ShimmeringFontHeadline(
-                text = if (isWidgetConfigMode) "Настрой стиль часов... SkyDial" else "Найди свой стиль часов... SkyDial",
-                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
-            )
-        }
+        // 1. Sticky Shimmering Single-Line Headline
+        ShimmeringFontHeadline(
+            text = if (isWidgetConfigMode) "Настрой стиль часов... SkyDial" else "Найди свой стиль часов... SkyDial",
+            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)
+        )
 
-        // 2. Auto-discovered Update Banner (GitHub Releases)
+        // 2. Sticky Auto-discovered Update Banner (GitHub Releases)
         if (availableUpdate != null) {
-            item(span = { GridItemSpan(2) }) {
-                AuroraGlassCard(
-                    cornerRadius = 20.dp,
-                    borderColor = AuraLime.copy(alpha = 0.65f),
-                    borderWidth = 1.2.dp,
-                    modifier = Modifier.fillMaxWidth()
+            AuroraGlassCard(
+                cornerRadius = 20.dp,
+                borderColor = AuraLime.copy(alpha = 0.65f),
+                borderWidth = 1.2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(AuraLime.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(AuraLime.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SystemUpdate,
-                                contentDescription = null,
-                                tint = AuraLime,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Доступна SkyDial v${availableUpdate.versionName}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = availableUpdate.changelog.lineSequence().firstOrNull() ?: "Новое обновление готово к установке",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.72f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = AuraLime,
-                            modifier = Modifier.clickable { onOpenUpdateTab() }
-                        ) {
-                            Text(
-                                text = "Обновить",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkInk,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
                         Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Скрыть",
-                            tint = Color.White.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clickable { onDismissUpdateBanner() }
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            tint = AuraLime,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Доступна SkyDial v${availableUpdate.versionName}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = availableUpdate.changelog.lineSequence().firstOrNull() ?: "Новое обновление готово к установке",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = AuraLime,
+                        modifier = Modifier.clickable { onOpenUpdateTab() }
+                    ) {
+                        Text(
+                            text = "Обновить",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkInk,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Скрыть",
+                        tint = Color.White.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clickable { onDismissUpdateBanner() }
+                    )
                 }
             }
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        // 3. Interactive Live Widget Preview Card
-        item(span = { GridItemSpan(2) }) {
-            AuroraWidgetPreviewCard(
-                config = config,
-                weather = weather,
-                nextAlarm = nextAlarm,
-                wallpaper = wallpaper,
-                timeMillis = timeMillis,
-                isWidgetConfigMode = isWidgetConfigMode,
-                activeWidgetCount = activeWidgetCount,
-                onSelectWallpaper = onSelectWallpaper,
-                onPrimaryAction = onPrimaryAction,
-                onApplyAllExisting = onApplyAllExisting,
-                onQuickCustomize = onOpenEditorTab
-            )
-        }
+        // 3. Sticky Interactive Live Widget Preview Card — ALWAYS visible while browsing styles!
+        AuroraWidgetPreviewCard(
+            config = config,
+            weather = weather,
+            nextAlarm = nextAlarm,
+            wallpaper = wallpaper,
+            timeMillis = timeMillis,
+            isWidgetConfigMode = isWidgetConfigMode,
+            activeWidgetCount = activeWidgetCount,
+            onSelectWallpaper = onSelectWallpaper,
+            onPrimaryAction = onPrimaryAction,
+            onApplyAllExisting = onApplyAllExisting,
+            onQuickCustomize = onOpenEditorTab
+        )
 
-        // 4. Frosted Translucent Category Pills with clear horizontal scroll cues (‹ / › chevrons)
-        item(span = { GridItemSpan(2) }) {
-            val catListState = androidx.compose.foundation.lazy.rememberLazyListState()
-            val catScope = rememberCoroutineScope()
-            val canScrollFwd by remember {
-                androidx.compose.runtime.derivedStateOf { catListState.canScrollForward }
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 4. Sticky Frosted Translucent Category Pills with ‹ / › chevrons
+        val catListState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val catScope = rememberCoroutineScope()
+        val canScrollFwd by remember {
+            androidx.compose.runtime.derivedStateOf { catListState.canScrollForward }
+        }
+        val canScrollBack by remember {
+            androidx.compose.runtime.derivedStateOf { catListState.canScrollBackward }
+        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            LazyRow(
+                state = catListState,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(
+                    start = if (canScrollBack) 32.dp else 0.dp,
+                    end = if (canScrollFwd) 36.dp else 0.dp
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(ClockCategory.entries) { category ->
+                    val selected = category == selectedCategory
+                    CategoryAuroraPill(
+                        category = category,
+                        selected = selected,
+                        onClick = { onSelectCategory(category) }
+                    )
+                }
             }
-            val canScrollBack by remember {
-                androidx.compose.runtime.derivedStateOf { catListState.canScrollBackward }
-            }
-            Box(modifier = Modifier.fillMaxWidth()) {
-                LazyRow(
-                    state = catListState,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(
-                        start = if (canScrollBack) 32.dp else 0.dp,
-                        end = if (canScrollFwd) 36.dp else 0.dp
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+
+            if (canScrollBack) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xDD121524))
+                        .border(1.dp, AuraLime.copy(alpha = 0.55f), CircleShape)
+                        .clickable {
+                            catScope.launch {
+                                val prev = (catListState.firstVisibleItemIndex - 2).coerceAtLeast(0)
+                                catListState.animateScrollToItem(prev)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    items(ClockCategory.entries) { category ->
-                        val selected = category == selectedCategory
-                        CategoryAuroraPill(
-                            category = category,
-                            selected = selected,
-                            onClick = { onSelectCategory(category) }
+                    Text("‹", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            if (canScrollFwd) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xDD121524))
+                        .border(1.dp, AuraLime.copy(alpha = 0.7f), CircleShape)
+                        .clickable {
+                            catScope.launch {
+                                val next = (catListState.firstVisibleItemIndex + 2)
+                                    .coerceAtMost(ClockCategory.entries.lastIndex)
+                                catListState.animateScrollToItem(next)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("›", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 5 & 6. Scrollable Collection Grid below sticky header
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(top = 2.dp, bottom = 108.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            item(span = { GridItemSpan(2) }) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column {
+                        Text(
+                            text = "Коллекция",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Normal,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "${filteredStyles.size} стилей виджета",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.55f)
                         )
                     }
-                }
-
-                if (canScrollBack) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xDD121524))
-                            .border(1.dp, AuraLime.copy(alpha = 0.55f), CircleShape)
-                            .clickable {
-                                catScope.launch {
-                                    val prev = (catListState.firstVisibleItemIndex - 2).coerceAtLeast(0)
-                                    catListState.animateScrollToItem(prev)
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("‹", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                if (canScrollFwd) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xDD121524))
-                            .border(1.dp, AuraLime.copy(alpha = 0.7f), CircleShape)
-                            .clickable {
-                                catScope.launch {
-                                    val next = (catListState.firstVisibleItemIndex + 2)
-                                        .coerceAtMost(ClockCategory.entries.lastIndex)
-                                    catListState.animateScrollToItem(next)
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("›", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-
-        // 5. Section Header
-        item(span = { GridItemSpan(2) }) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Column {
                     Text(
-                        text = "Коллекция",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Normal,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "${filteredStyles.size} стилей виджета",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.55f)
+                        text = config.style.titleRu,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AuraLime,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
-                Text(
-                    text = config.style.titleRu,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = AuraLime,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
-        }
 
-        // 6. 2-Column Live Style Gallery Grid
-        items(filteredStyles, key = { it.name }) { style ->
-            val isSelected = config.style == style
-            val previewConfig = remember(
-                style,
-                config.use24Hour,
-                config.showDate,
-                config.showWeather,
-                config.showNextAlarm,
-                config.alarmIcon,
-                config.infoFontStyle,
-                config.infoBgColor,
-                config.infoBgAlpha,
-                config.infoCornerRadiusDp
-            ) {
-                style.defaultConfig().copy(
-                    use24Hour = config.use24Hour,
-                    showDate = config.showDate,
-                    showWeather = config.showWeather,
-                    showNextAlarm = config.showNextAlarm,
-                    alarmIcon = config.alarmIcon,
-                    infoFontStyle = config.infoFontStyle,
-                    infoBgColor = config.infoBgColor,
-                    infoBgAlpha = config.infoBgAlpha,
-                    infoCornerRadiusDp = config.infoCornerRadiusDp
+            items(filteredStyles, key = { it.name }) { style ->
+                val isSelected = config.style == style
+                val previewConfig = remember(
+                    style,
+                    config.use24Hour,
+                    config.showDate,
+                    config.showWeather,
+                    config.showNextAlarm,
+                    config.alarmIcon,
+                    config.infoFontStyle,
+                    config.infoBgColor,
+                    config.infoBgAlpha,
+                    config.infoCornerRadiusDp
+                ) {
+                    style.defaultConfig().copy(
+                        use24Hour = config.use24Hour,
+                        showDate = config.showDate,
+                        showWeather = config.showWeather,
+                        showNextAlarm = config.showNextAlarm,
+                        alarmIcon = config.alarmIcon,
+                        infoFontStyle = config.infoFontStyle,
+                        infoBgColor = config.infoBgColor,
+                        infoBgAlpha = config.infoBgAlpha,
+                        infoCornerRadiusDp = config.infoCornerRadiusDp
+                    )
+                }
+                StyleAuroraGalleryCard(
+                    style = style,
+                    previewConfig = previewConfig,
+                    weather = weather,
+                    nextAlarm = nextAlarm,
+                    wallpaper = wallpaper,
+                    timeMillis = timeMillis,
+                    isSelected = isSelected,
+                    onClick = { onSelectStyle(style) }
                 )
             }
-            StyleAuroraGalleryCard(
-                style = style,
-                previewConfig = previewConfig,
-                weather = weather,
-                nextAlarm = nextAlarm,
-                wallpaper = wallpaper,
-                timeMillis = timeMillis,
-                isSelected = isSelected,
-                onClick = { onSelectStyle(style) }
-            )
         }
     }
 }
