@@ -11,7 +11,7 @@
         android:contentDescription="@string/widget_clock_description"
         android:scaleType="fitXY" />
 
-    <!-- Transparent interactive click zones for Clock, Date, Weather and Alarm -->
+    <!-- Transparent interactive click zones aligned with centered "Пн, 14 дек • ☁ -9° • ⏰ 07:30" -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -21,31 +21,31 @@
             android:id="@+id/zone_clock"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="66" />
+            android:layout_weight="52" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="34"
+            android:layout_weight="48"
             android:orientation="horizontal">
 
             <FrameLayout
                 android:id="@+id/zone_date"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1" />
+                android:layout_weight="46" />
 
             <FrameLayout
                 android:id="@+id/zone_weather"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1" />
+                android:layout_weight="22" />
 
             <FrameLayout
                 android:id="@+id/zone_alarm"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1" />
+                android:layout_weight="32" />
         </LinearLayout>
     </LinearLayout>
 

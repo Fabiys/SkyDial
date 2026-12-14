@@ -74,7 +74,7 @@ object WidgetUpdateScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val intervalMs = 3L * 60L * 60L * 1000L // every 3 hours
+        val intervalMs = 60L * 60L * 1000L // every 1 hour
         val triggerAt = System.currentTimeMillis() + intervalMs
         alarmManager.setInexactRepeating(
             AlarmManager.RTC_WAKEUP,
