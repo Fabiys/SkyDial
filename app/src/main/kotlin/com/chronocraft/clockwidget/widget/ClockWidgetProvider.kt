@@ -153,6 +153,27 @@ class ClockWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH_WEATHER = "com.chronocraft.clockwidget.ACTION_REFRESH_WEATHER"
+        private val weatherRefreshInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        fun triggerStaleWeatherRefreshAsync(context: Context) {
+            val appCtx = context.applicationContext
+            val settings = WeatherStore.getSettings(appCtx)
+            val cached = WeatherStore.getCachedWeather(appCtx)
+            val intervalMs = settings.refreshIntervalMinutes.coerceAtLeast(15) * 60_000L
+            val stale = cached == null || (System.currentTimeMillis() - cached.updatedAtMillis) >= intervalMs
+            if (!stale) return
+            if (!weatherRefreshInFlight.compareAndSet(false, true)) return
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    YandexWeatherRepository.refreshWeather(appCtx, settings)
+                    updateAllWidgets(appCtx)
+                    com.chronocraft.clockwidget.update.UpdateNotifier.checkAndNotifyIfDue(appCtx)
+                } catch (_: Exception) {
+                } finally {
+                    weatherRefreshInFlight.set(false)
+                }
+            }
+        }
 
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -199,17 +220,25 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 config.style.renderMode != ClockRenderMode.NATIVE_ANALOG ||
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.S
 
+            val isWeeklyCanvas = config.showWeeklyWeather || config.style.defaultShowWeekly
             val views = when {
                 isCanvasMode ->
-                    buildCanvasWidget(context, widthPx, heightPx, config, weather, alarmLabel).also { v ->
+                    buildCanvasWidget(context, widthPx, heightPx, config, weather, alarmLabel, isWeeklyCanvas).also { v ->
                         v.setOnClickPendingIntent(R.id.zone_clock, clockPendingIntent)
                         if (config.showDate && datePendingIntent != null) {
                             v.setOnClickPendingIntent(R.id.zone_date, datePendingIntent)
                         } else {
                             v.setOnClickPendingIntent(R.id.zone_date, clockPendingIntent)
                         }
-                        v.setOnClickPendingIntent(R.id.zone_weather, if (weather != null) weatherPendingIntent else (datePendingIntent ?: clockPendingIntent))
+                        v.setOnClickPendingIntent(R.id.zone_weather, weatherPendingIntent)
                         v.setOnClickPendingIntent(R.id.zone_alarm, if (alarmLabel != null) alarmPendingIntent else weatherPendingIntent)
+                        if (isWeeklyCanvas) {
+                            v.setOnClickPendingIntent(R.id.zone_weekly_weather, weatherPendingIntent)
+                            v.setOnClickPendingIntent(
+                                R.id.zone_weather_top,
+                                if (config.style.defaultShowWeekly) weatherPendingIntent else clockPendingIntent
+                            )
+                        }
                     }
 
                 config.style.renderMode == ClockRenderMode.NATIVE_ANALOG ->
@@ -254,9 +283,11 @@ class ClockWidgetProvider : AppWidgetProvider() {
             heightPx: Int,
             config: ClockWidgetConfig,
             weather: WeatherData?,
-            alarmLabel: String?
+            alarmLabel: String?,
+            isWeeklyCanvas: Boolean = false
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_canvas)
+            val layoutId = if (isWeeklyCanvas) R.layout.widget_canvas_weekly else R.layout.widget_canvas
+            val views = RemoteViews(context.packageName, layoutId)
             val bitmap = ClockCanvasRenderer.renderFullBitmap(
                 context = context,
                 widthPx = widthPx,
@@ -605,6 +636,14 @@ class ClockWidgetProvider : AppWidgetProvider() {
         }
 
         private fun buildCalendarPendingIntent(context: Context, appWidgetId: Int): PendingIntent {
+            // Prefer CATEGORY_APP_CALENDAR FIRST so Android opens the user's chosen default calendar app
+            // (Yandex Calendar, Google Calendar, Samsung/Mi Calendar, Business Calendar, etc.)
+            val calCategoryIntent = Intent.makeMainSelectorActivity(
+                Intent.ACTION_MAIN,
+                Intent.CATEGORY_APP_CALENDAR
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             val calTimeUri = CalendarContract.CONTENT_URI.buildUpon()
                 .appendPath("time")
                 .appendPath(System.currentTimeMillis().toString())
@@ -612,16 +651,10 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val calViewIntent = Intent(Intent.ACTION_VIEW, calTimeUri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            val calCategoryIntent = Intent.makeMainSelectorActivity(
-                Intent.ACTION_MAIN,
-                Intent.CATEGORY_APP_CALENDAR
-            ).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
             val intent = when {
-                context.packageManager.resolveActivity(calViewIntent, 0) != null -> calViewIntent
                 context.packageManager.resolveActivity(calCategoryIntent, 0) != null -> calCategoryIntent
-                else -> calViewIntent
+                context.packageManager.resolveActivity(calViewIntent, 0) != null -> calViewIntent
+                else -> calCategoryIntent
             }
             return PendingIntent.getActivity(
                 context,
@@ -666,6 +699,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
 
                 WeatherClickAction.OPEN_APP_WEATHER -> {
                     val appIntent = Intent(context, MainActivity::class.java).apply {
+                        this.action = "com.chronocraft.clockwidget.ACTION_OPEN_WEATHER_TAB"
                         putExtra(MainActivity.EXTRA_INITIAL_TAB, 2)
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     }

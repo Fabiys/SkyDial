@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_canvas_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_clock_description"
+        android:scaleType="fitXY" />
+
+    <!-- Interactive click zones tuned for 7-day weekly weather widgets -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Top row: clock on left, current temp on right -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="40"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/zone_clock"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="68" />
+
+            <FrameLayout
+                android:id="@+id/zone_weather_top"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="32" />
+        </LinearLayout>
+
+        <!-- Middle info bar: date / weather / alarm -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="18"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/zone_date"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="45" />
+
+            <FrameLayout
+                android:id="@+id/zone_weather"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="28" />
+
+            <FrameLayout
+                android:id="@+id/zone_alarm"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="27" />
+        </LinearLayout>
+
+        <!-- Bottom 7-day forecast strip: tapping anywhere opens Weather -->
+        <FrameLayout
+            android:id="@+id/zone_weekly_weather"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="42" />
+    </LinearLayout>
+
+</FrameLayout>

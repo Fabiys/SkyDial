@@ -116,21 +116,21 @@ fun AuroraMeshBackground(
                 else -> Offset(w * 0.74f, h * 0.38f)
             }
 
-            // Wide, vivid orbital drift so the aurora shimmer is clearly noticeable
+            // Wide, seamless orbital drift (integer phase multiples guarantee 100% glitch-free looping!)
             val limeCenter = Offset(
                 x = baseLime.x + cos(phase) * w * 0.36f,
-                y = baseLime.y + sin(phase * 1.25f) * h * 0.14f
+                y = baseLime.y + sin(phase) * h * 0.14f
             )
             val indigoCenter = Offset(
                 x = baseIndigo.x + sin(phase + 1.5f) * w * 0.38f,
-                y = baseIndigo.y + cos(phase * 0.9f) * h * 0.16f
+                y = baseIndigo.y + cos(phase) * h * 0.16f
             )
             val cyanCenter = Offset(
                 x = w * 0.50f + cos(phase + 3.1f) * w * 0.44f,
                 y = h * 0.62f + sin(phase + 0.8f) * h * 0.18f
             )
             val violetCenter = Offset(
-                x = w * 0.45f + sin(phase * 1.1f + 4.4f) * w * 0.40f,
+                x = w * 0.45f + sin(phase + 4.4f) * w * 0.40f,
                 y = h * 0.84f + cos(phase + 2.0f) * h * 0.12f
             )
 

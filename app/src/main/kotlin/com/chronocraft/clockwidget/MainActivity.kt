@@ -24,6 +24,7 @@ import java.util.Calendar
 class MainActivity : ComponentActivity() {
 
     private var requestedTab by mutableIntStateOf(0)
+    private var tabRequestNonce by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
                 ClockStudioScreen(
                     initialConfig = initialConfig,
                     initialTab = requestedTab,
+                    tabRequestNonce = tabRequestNonce,
                     isWidgetConfigMode = false,
                     onApplyWidgetConfig = { config ->
                         WidgetConfigStore.saveLastEditedConfig(this, config)
@@ -58,6 +60,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (intent.hasExtra(EXTRA_INITIAL_TAB)) {
             requestedTab = intent.getIntExtra(EXTRA_INITIAL_TAB, 0)
+            tabRequestNonce++
         }
     }
 

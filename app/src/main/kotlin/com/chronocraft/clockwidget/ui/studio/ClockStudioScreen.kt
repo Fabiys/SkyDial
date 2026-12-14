@@ -188,6 +188,7 @@ private val CustomSwatches = listOf(
 fun ClockStudioScreen(
     initialConfig: ClockWidgetConfig,
     initialTab: Int = 0,
+    tabRequestNonce: Int = 0,
     isWidgetConfigMode: Boolean,
     onApplyWidgetConfig: (ClockWidgetConfig) -> Unit,
     onPinWidgetRequest: (ClockWidgetConfig) -> Boolean
@@ -198,7 +199,7 @@ fun ClockStudioScreen(
 
     var config by remember { mutableStateOf(initialConfig) }
     var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
-    LaunchedEffect(initialTab) {
+    LaunchedEffect(initialTab, tabRequestNonce) {
         selectedTab = initialTab.coerceIn(0, 3)
     }
     var selectedCategory by remember { mutableStateOf(ClockCategory.ALL) }
@@ -232,6 +233,31 @@ fun ClockStudioScreen(
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 activeWidgetCount = AppWidgetManager.getInstance(context)
                     .getAppWidgetIds(ComponentName(context, ClockWidgetProvider::class.java)).size
+                val latestCached = WeatherStore.getCachedWeather(context)
+                if (latestCached != null) {
+                    weatherData = latestCached
+                }
+                val latestSettings = WeatherStore.getSettings(context)
+                weatherSettings = latestSettings
+                val intervalMs = latestSettings.refreshIntervalMinutes.coerceAtLeast(15) * 60_000L
+                val stale = latestCached == null || (System.currentTimeMillis() - latestCached.updatedAtMillis) >= intervalMs
+                if (stale && !isWeatherLoading) {
+                    scope.launch {
+                        isWeatherLoading = true
+                        when (val res = YandexWeatherRepository.refreshWeather(context, latestSettings)) {
+                            is WeatherFetchResult.Success -> {
+                                weatherData = res.data
+                                weatherSettings = WeatherStore.getSettings(context)
+                                weatherNote = res.note
+                                ClockWidgetProvider.updateAllWidgets(context)
+                            }
+                            is WeatherFetchResult.Error -> {
+                                weatherNote = res.message
+                            }
+                        }
+                        isWeatherLoading = false
+                    }
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

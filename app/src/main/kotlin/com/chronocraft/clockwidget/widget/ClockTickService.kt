@@ -108,6 +108,7 @@ class ClockTickService : Service() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 ClockWidgetProvider.updateAllWidgets(context)
+                ClockWidgetProvider.triggerStaleWeatherRefreshAsync(context)
             }
         }
         val filter = IntentFilter().apply {
