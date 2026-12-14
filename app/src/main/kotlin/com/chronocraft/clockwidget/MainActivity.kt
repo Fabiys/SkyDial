@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         val initialConfig = WidgetConfigStore.getActiveHomeWidgetConfig(this)
         com.chronocraft.clockwidget.widget.ClockTickService.ensureRunning(this)
         com.chronocraft.clockwidget.widget.WidgetUpdateScheduler.schedulePeriodicUpdateCheck(this)
+        com.chronocraft.clockwidget.update.UpdateNotifier.ensureChannel(this)
 
         setContent {
             ChronoCraftTheme {

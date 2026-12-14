@@ -221,10 +221,16 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.S
 
             val isWeeklyCanvas = config.showWeeklyWeather || config.style.defaultShowWeekly
-            val isStackedCanvas = !isWeeklyCanvas && config.style == ClockStyle.STACKED_POSTER
+            val canvasLayoutId = when {
+                isWeeklyCanvas -> R.layout.widget_canvas_weekly
+                config.style == ClockStyle.STACKED_POSTER -> R.layout.widget_canvas_stacked
+                config.style == ClockStyle.CASIO_VINTAGE -> R.layout.widget_canvas_casio
+                config.style == ClockStyle.ORBIT_ARC -> R.layout.widget_canvas_orbit
+                else -> R.layout.widget_canvas
+            }
             val views = when {
                 isCanvasMode ->
-                    buildCanvasWidget(context, widthPx, heightPx, config, weather, alarmLabel, isWeeklyCanvas, isStackedCanvas).also { v ->
+                    buildCanvasWidget(context, widthPx, heightPx, config, weather, alarmLabel, canvasLayoutId).also { v ->
                         v.setOnClickPendingIntent(R.id.zone_clock, clockPendingIntent)
                         if (config.showDate && datePendingIntent != null) {
                             v.setOnClickPendingIntent(R.id.zone_date, datePendingIntent)
@@ -286,14 +292,8 @@ class ClockWidgetProvider : AppWidgetProvider() {
             config: ClockWidgetConfig,
             weather: WeatherData?,
             alarmLabel: String?,
-            isWeeklyCanvas: Boolean = false,
-            isStackedCanvas: Boolean = false
+            layoutId: Int = R.layout.widget_canvas
         ): RemoteViews {
-            val layoutId = when {
-                isWeeklyCanvas -> R.layout.widget_canvas_weekly
-                isStackedCanvas -> R.layout.widget_canvas_stacked
-                else -> R.layout.widget_canvas
-            }
             val views = RemoteViews(context.packageName, layoutId)
             val bitmap = ClockCanvasRenderer.renderFullBitmap(
                 context = context,

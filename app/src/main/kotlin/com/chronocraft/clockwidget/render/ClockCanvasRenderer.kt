@@ -2253,7 +2253,7 @@ object ClockCanvasRenderer {
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             letterSpacing = 0.14f
         }
-        canvas.drawText("CHRONO", lcd.left + 4f, lcd.top - innerInset * 0.18f, topLabel)
+        canvas.drawText("SKYDIAL", lcd.left + 4f, lcd.top - innerInset * 0.18f, topLabel)
         topLabel.color = palette.accentColor
         topLabel.textAlign = Paint.Align.RIGHT
         canvas.drawText(if (config.use24Hour) "24H" else "12H", lcd.right - 4f, lcd.top - innerInset * 0.18f, topLabel)
@@ -2264,7 +2264,7 @@ object ClockCanvasRenderer {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
         if (alarm != null) {
-            canvas.drawText("ALM ${alarm.replace("⏰ ", "")}", lcd.left + lcd.width() * 0.05f, lcd.top + lcd.height() * 0.19f, microPaint)
+            canvas.drawText(alarm, lcd.left + lcd.width() * 0.05f, lcd.top + lcd.height() * 0.19f, microPaint)
         } else {
             canvas.drawText("SIG", lcd.left + lcd.width() * 0.05f, lcd.top + lcd.height() * 0.19f, microPaint.apply { alpha = 75 })
             microPaint.alpha = 220
