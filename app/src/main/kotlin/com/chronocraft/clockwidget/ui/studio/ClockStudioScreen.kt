@@ -80,8 +80,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
@@ -670,7 +672,7 @@ private fun GalleryHomeTab(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 4. Sticky Frosted Translucent Category Pills with ‹ / › chevrons
+        // 4. Sticky Frosted Translucent Category Pills with clean side ‹ / › buttons (never overlapping text!)
         val catListState = androidx.compose.foundation.lazy.rememberLazyListState()
         val catScope = rememberCoroutineScope()
         val canScrollFwd by remember {
@@ -679,30 +681,14 @@ private fun GalleryHomeTab(
         val canScrollBack by remember {
             androidx.compose.runtime.derivedStateOf { catListState.canScrollBackward }
         }
-        Box(modifier = Modifier.fillMaxWidth()) {
-            LazyRow(
-                state = catListState,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(
-                    start = if (canScrollBack) 32.dp else 0.dp,
-                    end = if (canScrollFwd) 36.dp else 0.dp
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(ClockCategory.entries) { category ->
-                    val selected = category == selectedCategory
-                    CategoryAuroraPill(
-                        category = category,
-                        selected = selected,
-                        onClick = { onSelectCategory(category) }
-                    )
-                }
-            }
-
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             if (canScrollBack) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
                         .size(30.dp)
                         .clip(CircleShape)
                         .background(Color(0xDD121524))
@@ -719,10 +705,53 @@ private fun GalleryHomeTab(
                 }
             }
 
+            LazyRow(
+                state = catListState,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        val fadePx = 18.dp.toPx()
+                        if (canScrollBack) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black),
+                                    startX = 0f,
+                                    endX = fadePx
+                                ),
+                                size = androidx.compose.ui.geometry.Size(fadePx, size.height),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                            )
+                        }
+                        if (canScrollFwd) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Black, Color.Transparent),
+                                    startX = size.width - fadePx,
+                                    endX = size.width
+                                ),
+                                topLeft = androidx.compose.ui.geometry.Offset(size.width - fadePx, 0f),
+                                size = androidx.compose.ui.geometry.Size(fadePx, size.height),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                            )
+                        }
+                    }
+            ) {
+                items(ClockCategory.entries) { category ->
+                    val selected = category == selectedCategory
+                    CategoryAuroraPill(
+                        category = category,
+                        selected = selected,
+                        onClick = { onSelectCategory(category) }
+                    )
+                }
+            }
+
             if (canScrollFwd) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterEnd)
                         .size(30.dp)
                         .clip(CircleShape)
                         .background(Color(0xDD121524))
@@ -741,15 +770,30 @@ private fun GalleryHomeTab(
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
-        // 5 & 6. Scrollable Collection Grid below sticky header
+        // 5 & 6. Scrollable Collection Grid with smooth top-edge alpha fade (no harsh cut-off!)
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(top = 2.dp, bottom = 108.dp),
+            contentPadding = PaddingValues(top = 10.dp, bottom = 108.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    val fadeHeight = 20.dp.toPx()
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black),
+                            startY = 0f,
+                            endY = fadeHeight
+                        ),
+                        size = androidx.compose.ui.geometry.Size(size.width, fadeHeight),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                    )
+                }
         ) {
             item(span = { GridItemSpan(2) }) {
                 Row(
@@ -1175,20 +1219,68 @@ private fun EditorStudioTab(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 5 Scrollable Editor Sub-Tabs with intuitive ‹ › scroll arrows
+        // 5 Scrollable Editor Sub-Tabs with clean non-overlapping ‹ › buttons
         val subTabListState = androidx.compose.foundation.lazy.rememberLazyListState()
         val subTabScope = rememberCoroutineScope()
-        val canScrollLeft = subTabListState.canScrollBackward
-        val canScrollRight = subTabListState.canScrollForward
+        val canScrollLeft by remember { androidx.compose.runtime.derivedStateOf { subTabListState.canScrollBackward } }
+        val canScrollRight by remember { androidx.compose.runtime.derivedStateOf { subTabListState.canScrollForward } }
 
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (canScrollLeft) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xE6141828))
+                        .border(1.dp, AuraLime.copy(alpha = 0.65f), CircleShape)
+                        .clickable {
+                            subTabScope.launch {
+                                val target = (subTabListState.firstVisibleItemIndex - 1).coerceAtLeast(0)
+                                subTabListState.animateScrollToItem(target)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("‹", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
             LazyRow(
                 state = subTabListState,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(
-                    start = if (canScrollLeft) 34.dp else 0.dp,
-                    end = if (canScrollRight) 34.dp else 0.dp
-                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        val fadePx = 14.dp.toPx()
+                        if (canScrollLeft) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black),
+                                    startX = 0f,
+                                    endX = fadePx
+                                ),
+                                size = androidx.compose.ui.geometry.Size(fadePx, size.height),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                            )
+                        }
+                        if (canScrollRight) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Black, Color.Transparent),
+                                    startX = size.width - fadePx,
+                                    endX = size.width
+                                ),
+                                topLeft = androidx.compose.ui.geometry.Offset(size.width - fadePx, 0f),
+                                size = androidx.compose.ui.geometry.Size(fadePx, size.height),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                            )
+                        }
+                    },
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(subTabs.size) { idx ->
@@ -1222,30 +1314,9 @@ private fun EditorStudioTab(
                 }
             }
 
-            if (canScrollLeft) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xE6141828))
-                        .border(1.dp, AuraLime.copy(alpha = 0.65f), CircleShape)
-                        .clickable {
-                            subTabScope.launch {
-                                val target = (subTabListState.firstVisibleItemIndex - 1).coerceAtLeast(0)
-                                subTabListState.animateScrollToItem(target)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("‹", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-
             if (canScrollRight) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterEnd)
                         .size(28.dp)
                         .clip(CircleShape)
                         .background(Color(0xE6141828))
@@ -1263,12 +1334,27 @@ private fun EditorStudioTab(
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         LazyColumn(
-            contentPadding = PaddingValues(top = 2.dp, bottom = 108.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 108.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    val fadeHeight = 18.dp.toPx()
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black),
+                            startY = 0f,
+                            endY = fadeHeight
+                        ),
+                        size = androidx.compose.ui.geometry.Size(size.width, fadeHeight),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                    )
+                }
         ) {
         // TAB 0: Colors + Size/Opacity Sliders
         if (editorSubTab == 0) {
