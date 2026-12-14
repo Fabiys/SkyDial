@@ -475,13 +475,50 @@ fun ClockStudioScreen(
                 )
             }
 
-            // Snackbar positioned right above floating dock
+            // Liquid Aurora styled Snackbar positioned right above floating dock
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 86.dp, start = 16.dp, end = 16.dp)
-            )
+                    .padding(bottom = 88.dp, start = 20.dp, end = 20.dp)
+            ) { data ->
+                Surface(
+                    shape = RoundedCornerShape(99.dp),
+                    color = Color(0xF2121626),
+                    border = BorderStroke(
+                        1.2.dp,
+                        Brush.horizontalGradient(listOf(AuraLime.copy(alpha = 0.85f), AuraCyan.copy(alpha = 0.85f)))
+                    ),
+                    shadowElevation = 12.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(AuraLime.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = AuraLime,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(
+                            text = data.visuals.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
 
             // Floating translucent pill bottom navigation dock (exact screenshot signature)
             FloatingAuroraDock(
@@ -684,27 +721,36 @@ private fun GalleryHomeTab(
         val canScrollBack by remember {
             androidx.compose.runtime.derivedStateOf { catListState.canScrollBackward }
         }
+        val leftCatAlpha by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (canScrollBack) 1f else 0.20f,
+            animationSpec = androidx.compose.animation.core.tween(180),
+            label = "cat_left_alpha"
+        )
+        val rightCatAlpha by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (canScrollFwd) 1f else 0.20f,
+            animationSpec = androidx.compose.animation.core.tween(180),
+            label = "cat_right_alpha"
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (canScrollBack) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xDD121524))
-                        .border(1.dp, AuraLime.copy(alpha = 0.55f), CircleShape)
-                        .clickable {
-                            catScope.launch {
-                                catListState.animateScrollBy(-catScrollStepPx)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("‹", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .graphicsLayer(alpha = leftCatAlpha)
+                    .clip(CircleShape)
+                    .background(Color(0xDD121524))
+                    .border(1.dp, AuraLime.copy(alpha = 0.55f), CircleShape)
+                    .clickable(enabled = canScrollBack) {
+                        catScope.launch {
+                            catListState.animateScrollBy(-catScrollStepPx)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("‹", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
 
             LazyRow(
@@ -751,22 +797,21 @@ private fun GalleryHomeTab(
                 }
             }
 
-            if (canScrollFwd) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xDD121524))
-                        .border(1.dp, AuraLime.copy(alpha = 0.7f), CircleShape)
-                        .clickable {
-                            catScope.launch {
-                                catListState.animateScrollBy(catScrollStepPx)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("›", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .graphicsLayer(alpha = rightCatAlpha)
+                    .clip(CircleShape)
+                    .background(Color(0xDD121524))
+                    .border(1.dp, AuraLime.copy(alpha = 0.7f), CircleShape)
+                    .clickable(enabled = canScrollFwd) {
+                        catScope.launch {
+                            catListState.animateScrollBy(catScrollStepPx)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("›", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -1227,27 +1272,36 @@ private fun EditorStudioTab(
         val canScrollLeft by remember { androidx.compose.runtime.derivedStateOf { subTabListState.canScrollBackward } }
         val canScrollRight by remember { androidx.compose.runtime.derivedStateOf { subTabListState.canScrollForward } }
 
+        val leftSubAlpha by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (canScrollLeft) 1f else 0.20f,
+            animationSpec = androidx.compose.animation.core.tween(180),
+            label = "sub_left_alpha"
+        )
+        val rightSubAlpha by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (canScrollRight) 1f else 0.20f,
+            animationSpec = androidx.compose.animation.core.tween(180),
+            label = "sub_right_alpha"
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (canScrollLeft) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xE6141828))
-                        .border(1.dp, AuraLime.copy(alpha = 0.65f), CircleShape)
-                        .clickable {
-                            subTabScope.launch {
-                                subTabListState.animateScrollBy(-subTabScrollStepPx)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("‹", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .graphicsLayer(alpha = leftSubAlpha)
+                    .clip(CircleShape)
+                    .background(Color(0xE6141828))
+                    .border(1.dp, AuraLime.copy(alpha = 0.65f), CircleShape)
+                    .clickable(enabled = canScrollLeft) {
+                        subTabScope.launch {
+                            subTabListState.animateScrollBy(-subTabScrollStepPx)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("‹", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
 
             LazyRow(
@@ -1315,22 +1369,21 @@ private fun EditorStudioTab(
                 }
             }
 
-            if (canScrollRight) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xE6141828))
-                        .border(1.dp, AuraLime.copy(alpha = 0.65f), CircleShape)
-                        .clickable {
-                            subTabScope.launch {
-                                subTabListState.animateScrollBy(subTabScrollStepPx)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("›", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .graphicsLayer(alpha = rightSubAlpha)
+                    .clip(CircleShape)
+                    .background(Color(0xE6141828))
+                    .border(1.dp, AuraLime.copy(alpha = 0.65f), CircleShape)
+                    .clickable(enabled = canScrollRight) {
+                        subTabScope.launch {
+                            subTabListState.animateScrollBy(subTabScrollStepPx)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("›", color = AuraLime, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
 
