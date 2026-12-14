@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -215,18 +216,20 @@ fun UpdateTabContent(
                         Box(
                             modifier = Modifier
                                 .size(64.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(
-                                    Brush.linearGradient(listOf(Color(0xFF0A1026), Color(0xFF152248)))
-                                )
-                                .border(1.5.dp, DarkInk.copy(alpha = 0.25f), RoundedCornerShape(18.dp)),
+                                .clip(CircleShape)
+                                .background(Color(0xFF070B14))
+                                .border(2.dp, DarkInk.copy(alpha = 0.30f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.ic_skydial_foreground),
                                 contentDescription = "SkyDial",
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(2.dp)
+                                    .clip(CircleShape)
+                                    .graphicsLayer(scaleX = 1.22f, scaleY = 1.22f)
                             )
                         }
 
@@ -264,16 +267,47 @@ fun UpdateTabContent(
                     }
 
                     if (isDownloading) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        LinearProgressIndicator(
-                            progress = { downloadProgress.coerceIn(0f, 1f) },
-                            color = DarkInk,
-                            trackColor = DarkInk.copy(alpha = 0.18f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(99.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
+                        val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+                            targetValue = downloadProgress.coerceIn(0.02f, 1f),
+                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 220),
+                            label = "ota_progress"
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(10.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(DarkInk.copy(alpha = 0.14f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(animatedProgress)
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    DarkInk,
+                                                    Color(0xFF1E3A8A),
+                                                    Color(0xFF0891B2)
+                                                )
+                                            )
+                                        )
+                                )
+                            }
+                            Text(
+                                text = "${(animatedProgress * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = DarkInk
+                            )
+                        }
                     }
 
                     foundRelease?.let { rel ->
