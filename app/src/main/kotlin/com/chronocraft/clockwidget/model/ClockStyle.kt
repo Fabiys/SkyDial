@@ -670,6 +670,9 @@ data class ClockWidgetConfig(
     val weeklyBgAlpha: Float = 0.28f,
     val weeklyCornerRadiusDp: Float = 16f,
     val weeklyTextColor: Int = 0,
+    val locationTextColor: Int = 0,
+    val locationScale: Float = 1.0f,
+    val locationBgAlpha: Float = 0f,
     val clickAction: WidgetClickAction = WidgetClickAction.OPEN_ALARM,
     val weatherClickAction: WeatherClickAction = WeatherClickAction.OPEN_APP_WEATHER,
     val dateClickAction: DateClickAction = DateClickAction.OPEN_CALENDAR
@@ -727,6 +730,9 @@ data class ClockWidgetConfig(
             put("weeklyBgAlpha", weeklyBgAlpha.toDouble())
             put("weeklyCornerRadiusDp", weeklyCornerRadiusDp.toDouble())
             put("weeklyTextColor", weeklyTextColor)
+            put("locationTextColor", locationTextColor)
+            put("locationScale", locationScale.toDouble())
+            put("locationBgAlpha", locationBgAlpha.toDouble())
             put("clickAction", clickAction.name)
             put("weatherClickAction", weatherClickAction.name)
             put("dateClickAction", dateClickAction.name)
@@ -782,6 +788,9 @@ data class ClockWidgetConfig(
                     weeklyBgAlpha = json.optDouble("weeklyBgAlpha", 0.28).toFloat().coerceIn(0f, 1f),
                     weeklyCornerRadiusDp = json.optDouble("weeklyCornerRadiusDp", 16.0).toFloat().coerceIn(0f, 36f),
                     weeklyTextColor = json.optInt("weeklyTextColor", 0),
+                    locationTextColor = json.optInt("locationTextColor", 0),
+                    locationScale = json.optDouble("locationScale", 1.0).toFloat().coerceIn(0.7f, 1.4f),
+                    locationBgAlpha = json.optDouble("locationBgAlpha", 0.0).toFloat().coerceIn(0f, 1f),
                     clickAction = clickAction,
                     weatherClickAction = weatherClickAction,
                     dateClickAction = dateClickAction

@@ -162,13 +162,24 @@ object ClockCanvasRenderer {
                     ?: com.chronocraft.clockwidget.weather.WeatherStore.getSettings(context).cityName
                 if (city.isNotBlank()) {
                     val locPaint = Paint(paint).apply {
-                        textSize = (paint.textSize * 0.84f).coerceAtLeast(8.5f)
+                        if (config.locationTextColor != 0) color = config.locationTextColor
+                        textSize = (paint.textSize * 0.84f * config.locationScale).coerceIn(8f, 24f)
                         textAlign = if (alignLeft) Paint.Align.LEFT else Paint.Align.CENTER
-                        alpha = 210
+                        alpha = if (config.locationTextColor != 0) 255 else 215
                     }
                     val locX = if (alignLeft) leftX else cx
                     val locBase = cy - (locPaint.descent() + locPaint.ascent()) / 2f
-                    canvas.drawText("📍 $city", locX, locBase, locPaint)
+                    if (config.locationBgAlpha > 0.01f) {
+                        val tw = locPaint.measureText(city)
+                        val padX = locPaint.textSize * 0.65f
+                        val padY = locPaint.textSize * 0.35f
+                        val lLeft = if (alignLeft) locX - padX * 0.5f else locX - tw / 2f - padX
+                        val bgRect = RectF(lLeft, cy - locPaint.textSize * 0.55f - padY, lLeft + tw + padX * 2f, cy + locPaint.textSize * 0.55f + padY)
+                        canvas.drawRoundRect(bgRect, bgRect.height() / 2f, bgRect.height() / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = config.infoBgColor.withAlphaFraction(config.locationBgAlpha)
+                        })
+                    }
+                    canvas.drawText(city, locX, locBase, locPaint)
                 }
             }
             return
@@ -246,22 +257,32 @@ object ClockCanvasRenderer {
         }
         paint.textAlign = prevAlign
 
-        // Optional compact Location (city) line directly beneath the info bar on every dial!
+        // Optional customizable Location (city) line directly beneath the info bar (no pin emoji!)
         if (config.showLocation) {
             val city = weather?.cityName?.takeIf { it.isNotBlank() }
                 ?: com.chronocraft.clockwidget.weather.WeatherStore.getSettings(context).cityName
             if (city.isNotBlank()) {
-                val locText = "📍 $city"
                 val locPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                     typeface = paint.typeface
-                    color = paint.color
-                    alpha = 195
-                    textSize = (paint.textSize * 0.78f).coerceIn(8f, 16f)
+                    color = if (config.locationTextColor != 0) config.locationTextColor else paint.color
+                    alpha = if (config.locationTextColor != 0) 255 else 205
+                    textSize = (paint.textSize * 0.78f * config.locationScale).coerceIn(8f, 22f)
                     textAlign = if (alignLeft) Paint.Align.LEFT else Paint.Align.CENTER
                 }
                 val locX = if (alignLeft) leftX else cx
-                val locY = pillRect.bottom + locPaint.textSize * 1.12f
-                canvas.drawText(locText, locX, locY, locPaint)
+                val locCenterY = pillRect.bottom + locPaint.textSize * 0.92f
+                val locY = locCenterY - (locPaint.descent() + locPaint.ascent()) / 2f
+                if (config.locationBgAlpha > 0.01f) {
+                    val tw = locPaint.measureText(city)
+                    val padX = locPaint.textSize * 0.65f
+                    val pillH2 = locPaint.textSize * 1.55f
+                    val lLeft = if (alignLeft) locX - padX * 0.5f else locX - tw / 2f - padX
+                    val bgRect = RectF(lLeft, locCenterY - pillH2 / 2f, lLeft + tw + padX * 2f, locCenterY + pillH2 / 2f)
+                    canvas.drawRoundRect(bgRect, pillH2 / 2f, pillH2 / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = config.infoBgColor.withAlphaFraction(config.locationBgAlpha)
+                    })
+                }
+                canvas.drawText(city, locX, locY, locPaint)
             }
         }
     }
@@ -335,12 +356,23 @@ object ClockCanvasRenderer {
             if (city.isNotBlank()) {
                 val locPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                     typeface = resolveTypeface(context, config.infoFontStyle)
-                    color = palette.textColor
-                    alpha = 195
-                    textSize = (min(width, clockHeight) * 0.068f).coerceIn(8.5f, 15f)
+                    color = if (config.locationTextColor != 0) config.locationTextColor else palette.textColor
+                    alpha = if (config.locationTextColor != 0) 255 else 205
+                    textSize = (min(width, clockHeight) * 0.068f * config.locationScale).coerceIn(8.5f, 20f)
                     textAlign = Paint.Align.CENTER
                 }
-                canvas.drawText("📍 $city", width * 0.5f, clockHeight * 0.96f, locPaint)
+                val locCenterY = clockHeight * 0.94f
+                val locY = locCenterY - (locPaint.descent() + locPaint.ascent()) / 2f
+                if (config.locationBgAlpha > 0.01f) {
+                    val tw = locPaint.measureText(city)
+                    val padX = locPaint.textSize * 0.65f
+                    val pillH2 = locPaint.textSize * 1.5f
+                    val bgRect = RectF(width * 0.5f - tw / 2f - padX, locCenterY - pillH2 / 2f, width * 0.5f + tw / 2f + padX, locCenterY + pillH2 / 2f)
+                    canvas.drawRoundRect(bgRect, pillH2 / 2f, pillH2 / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = config.infoBgColor.withAlphaFraction(config.locationBgAlpha)
+                    })
+                }
+                canvas.drawText(city, width * 0.5f, locY, locPaint)
             }
         }
         canvas.restore()

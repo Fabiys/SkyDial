@@ -424,6 +424,9 @@ fun ClockStudioScreen(
                                 weeklyBgAlpha = config.weeklyBgAlpha,
                                 weeklyCornerRadiusDp = config.weeklyCornerRadiusDp,
                                 weeklyTextColor = config.weeklyTextColor,
+                                locationTextColor = config.locationTextColor,
+                                locationScale = config.locationScale,
+                                locationBgAlpha = config.locationBgAlpha,
                                 clickAction = config.clickAction,
                                 weatherClickAction = config.weatherClickAction,
                                 dateClickAction = config.dateClickAction
@@ -1070,12 +1073,14 @@ private fun AuroraWidgetPreviewCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = if (isWidgetConfigMode) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.AddToHomeScreen,
-                            contentDescription = null,
-                            tint = DarkInk,
-                            modifier = Modifier.size(17.dp)
-                        )
+                        if (isWidgetConfigMode) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = DarkInk,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
                         Text(
                             text = if (isWidgetConfigMode) "Сохранить" else "Добавить виджет",
                             style = MaterialTheme.typography.labelLarge,
@@ -1710,6 +1715,76 @@ private fun EditorStudioTab(
             }
         }
 
+        if (config.showLocation) {
+            item {
+                AuroraGlassCard(cornerRadius = 24.dp) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Надпись местоположения",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Цвет текста города",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.65f)
+                            )
+                            if (config.locationTextColor != 0) {
+                                Text(
+                                    text = "Как у часов",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AuraLime,
+                                    modifier = Modifier.clickable {
+                                        onConfigChange(config.copy(locationTextColor = 0))
+                                    }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(CustomSwatches) { argb ->
+                                val isSelected = config.locationTextColor == argb
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(argb))
+                                        .border(
+                                            width = if (isSelected) 2.5.dp else 1.dp,
+                                            color = if (isSelected) AuraLime else Color.White.copy(alpha = 0.25f),
+                                            shape = CircleShape
+                                        )
+                                        .clickable { onConfigChange(config.copy(locationTextColor = argb)) }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LabeledSlider(
+                            label = "Размер надписи города",
+                            valueLabel = "${(config.locationScale * 100).roundToInt()}%",
+                            value = config.locationScale,
+                            valueRange = 0.7f..1.4f,
+                            onValueChange = { onConfigChange(config.copy(locationScale = it)) }
+                        )
+                        LabeledSlider(
+                            label = "Фон надписи города (0% — без фона)",
+                            valueLabel = "${(config.locationBgAlpha * 100).roundToInt()}%",
+                            value = config.locationBgAlpha,
+                            valueRange = 0f..1f,
+                            onValueChange = { onConfigChange(config.copy(locationBgAlpha = it)) }
+                        )
+                    }
+                }
+            }
+        }
+
         if (config.showWeeklyWeather || config.style.defaultShowWeekly) {
             item {
                 AuroraGlassCard(cornerRadius = 24.dp) {
@@ -1824,13 +1899,13 @@ private fun EditorStudioTab(
                         onCheckedChange = { onConfigChange(config.copy(showWeather = it)) }
                     )
                     EditorToggleRow(
-                        title = "Местоположение (город)",
+                        title = "Местоположение",
                         subtitle = "Показывать название города под циферблатом",
                         checked = config.showLocation,
                         onCheckedChange = { onConfigChange(config.copy(showLocation = it)) }
                     )
                     EditorToggleRow(
-                        title = "Погода на неделю (7 дней)",
+                        title = "Погода на неделю",
                         subtitle = "Добавляет ленту прогноза под датой и погодой на любом виджете",
                         checked = config.showWeeklyWeather,
                         onCheckedChange = { onConfigChange(config.copy(showWeeklyWeather = it)) }
