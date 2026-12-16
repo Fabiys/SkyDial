@@ -163,7 +163,7 @@ object ClockCanvasRenderer {
                 if (city.isNotBlank()) {
                     val locPaint = Paint(paint).apply {
                         if (config.locationTextColor != 0) color = config.locationTextColor
-                        textSize = (paint.textSize * 0.84f * config.locationScale).coerceIn(8f, 24f)
+                        textSize = (paint.textSize * 0.85f * config.locationScale).coerceIn(8f, paint.textSize * 1.65f)
                         textAlign = if (alignLeft) Paint.Align.LEFT else Paint.Align.CENTER
                         alpha = if (config.locationTextColor != 0) 255 else 215
                     }
@@ -266,7 +266,7 @@ object ClockCanvasRenderer {
                     typeface = paint.typeface
                     color = if (config.locationTextColor != 0) config.locationTextColor else paint.color
                     alpha = if (config.locationTextColor != 0) 255 else 205
-                    textSize = (paint.textSize * 0.78f * config.locationScale).coerceIn(8f, 22f)
+                    textSize = (paint.textSize * 0.82f * config.locationScale).coerceIn(8f, paint.textSize * 1.60f)
                     textAlign = if (alignLeft) Paint.Align.LEFT else Paint.Align.CENTER
                 }
                 val locX = if (alignLeft) leftX else cx
@@ -358,7 +358,7 @@ object ClockCanvasRenderer {
                     typeface = resolveTypeface(context, config.infoFontStyle)
                     color = if (config.locationTextColor != 0) config.locationTextColor else palette.textColor
                     alpha = if (config.locationTextColor != 0) 255 else 205
-                    textSize = (min(width, clockHeight) * 0.068f * config.locationScale).coerceIn(8.5f, 20f)
+                    textSize = (min(width, clockHeight) * 0.085f * config.locationScale).coerceIn(10f, clockHeight * 0.16f)
                     textAlign = Paint.Align.CENTER
                 }
                 val locCenterY = clockHeight * 0.94f

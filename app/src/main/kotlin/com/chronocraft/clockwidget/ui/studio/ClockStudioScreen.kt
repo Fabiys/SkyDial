@@ -1770,7 +1770,7 @@ private fun EditorStudioTab(
                             label = "Размер надписи города",
                             valueLabel = "${(config.locationScale * 100).roundToInt()}%",
                             value = config.locationScale,
-                            valueRange = 0.7f..1.4f,
+                            valueRange = 0.6f..1.6f,
                             onValueChange = { onConfigChange(config.copy(locationScale = it)) }
                         )
                         LabeledSlider(

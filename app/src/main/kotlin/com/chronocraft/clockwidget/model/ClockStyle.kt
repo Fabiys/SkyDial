@@ -789,7 +789,7 @@ data class ClockWidgetConfig(
                     weeklyCornerRadiusDp = json.optDouble("weeklyCornerRadiusDp", 16.0).toFloat().coerceIn(0f, 36f),
                     weeklyTextColor = json.optInt("weeklyTextColor", 0),
                     locationTextColor = json.optInt("locationTextColor", 0),
-                    locationScale = json.optDouble("locationScale", 1.0).toFloat().coerceIn(0.7f, 1.4f),
+                    locationScale = json.optDouble("locationScale", 1.0).toFloat().coerceIn(0.6f, 1.6f),
                     locationBgAlpha = json.optDouble("locationBgAlpha", 0.0).toFloat().coerceIn(0f, 1f),
                     clickAction = clickAction,
                     weatherClickAction = weatherClickAction,
