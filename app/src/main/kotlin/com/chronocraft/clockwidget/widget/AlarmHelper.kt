@@ -12,7 +12,9 @@ object AlarmHelper {
     private val ruLocale = Locale.forLanguageTag("ru-RU")
 
     private val clockKeywords = listOf(
-        "deskclock", "clock", "alarm", "sleep", "timely", "amdroid", "wake", "alarmy", "chronocraft"
+        "deskclock", "clock", "alarm", "sleep", "timely", "amdroid", "wake", "alarmy",
+        "chronocraft", "miui", "xiaomi", "samsung", "oneplus", "oppo", "huawei",
+        "realme", "fossify", "simplemobiletools"
     )
 
     private fun isKnownClockPackage(pkg: String?): Boolean {
@@ -23,15 +25,16 @@ object AlarmHelper {
 
     @Suppress("DEPRECATION")
     private fun readSystemFormattedAlarm(context: Context): String? {
-        return try {
-            val raw = Settings.System.getString(
-                context.contentResolver,
-                Settings.System.NEXT_ALARM_FORMATTED
-            )?.trim()
-            if (raw.isNullOrBlank()) null else raw
-        } catch (_: Exception) {
-            null
-        }
+        val cr = context.contentResolver
+        val candidates = listOfNotNull(
+            runCatching { Settings.System.getString(cr, Settings.System.NEXT_ALARM_FORMATTED) }.getOrNull(),
+            runCatching { Settings.System.getString(cr, "next_alarm_clock_formatted") }.getOrNull(),
+            runCatching { Settings.Global.getString(cr, "next_alarm_formatted") }.getOrNull(),
+            runCatching { Settings.Secure.getString(cr, "next_alarm_formatted") }.getOrNull()
+        )
+        return candidates
+            .map { it.trim() }
+            .firstOrNull { it.isNotBlank() && !it.contains("00:00") }
     }
 
     fun getNextAlarmLabel(context: Context, iconStyle: AlarmIconStyle = AlarmIconStyle.ALARM_CLOCK): String? {
@@ -45,14 +48,12 @@ object AlarmHelper {
         val pkg = info?.showIntent?.creatorPackage
         val resolved = resolveRawNextAlarmTime(context)
         return when {
-            resolved != null && !pkg.isNullOrBlank() && isKnownClockPackage(pkg) ->
-                "Активный будильник: $resolved"
             resolved != null ->
                 "Активный будильник: $resolved"
             info != null -> {
                 val cal = Calendar.getInstance().apply { timeInMillis = info.triggerTime }
                 val t = SimpleDateFormat("HH:mm", ruLocale).format(cal.time)
-                "Пропущен системный $t (${pkg ?: "другое приложение"}) — нет будильника в Часах"
+                "Перекрыт системным $t (${pkg ?: "другое приложение"})"
             }
             else -> "Будильник не установлен"
         }
@@ -71,19 +72,18 @@ object AlarmHelper {
             val pkg = info.showIntent?.creatorPackage
             val isMidnight = (hour == 0 && minute == 0)
 
-            // Xiaomi / HyperOS / Samsung / Tasker / Calendar apps often schedule a fake
-            // 00:00 AlarmClockInfo for midnight resets, hiding the real DeskClock alarm.
+            // Some non-clock apps (Tasker/Calendar/Health) schedule a fake 00:00 AlarmClockInfo
+            // at midnight, which happens BEFORE tomorrow's real alarm (e.g. 06:20).
             val looksFakeMidnight = isMidnight && (pkg == null || !isKnownClockPackage(pkg))
             if (looksFakeMidnight) {
-                if (!sysFormatted.isNullOrBlank() && !sysFormatted.contains("00:00")) {
+                if (!sysFormatted.isNullOrBlank()) {
                     return sysFormatted
                 }
                 return null
             }
 
-            // If another non-clock app scheduled an alarm, prefer Settings.System.NEXT_ALARM_FORMATTED
-            // when available (MIUI DeskClock populates it directly).
-            if (pkg != null && !isKnownClockPackage(pkg) && !sysFormatted.isNullOrBlank() && !sysFormatted.contains("00:00")) {
+            // If a non-clock app scheduled an alarm but system formatted alarm has the real clock alarm, prefer it
+            if (pkg != null && !isKnownClockPackage(pkg) && !sysFormatted.isNullOrBlank()) {
                 return sysFormatted
             }
 
@@ -99,7 +99,7 @@ object AlarmHelper {
             }
         }
 
-        if (!sysFormatted.isNullOrBlank() && !sysFormatted.contains("00:00")) {
+        if (!sysFormatted.isNullOrBlank()) {
             return sysFormatted
         }
         return null

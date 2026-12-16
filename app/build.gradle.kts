@@ -11,8 +11,8 @@ android {
     applicationId = "com.chronocraft.clockwidget"
     minSdk = 26
     targetSdk = 36
-    versionCode = 31
-    versionName = "3.10"
+    versionCode = 32
+    versionName = "3.11"
   }
 
   buildTypes {

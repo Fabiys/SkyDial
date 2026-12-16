@@ -155,7 +155,24 @@ object ClockCanvasRenderer {
             } else it
         }?.let { if (uppercase) it.uppercase(ruLocale) else it }
 
-        if (dateText == null && weatherText == null && alarmText == null) return
+        if (dateText == null && weatherText == null && alarmText == null) {
+            // Even if date/weather/alarm are all hidden, still draw location if enabled
+            if (config.showLocation) {
+                val city = weather?.cityName?.takeIf { it.isNotBlank() }
+                    ?: com.chronocraft.clockwidget.weather.WeatherStore.getSettings(context).cityName
+                if (city.isNotBlank()) {
+                    val locPaint = Paint(paint).apply {
+                        textSize = (paint.textSize * 0.84f).coerceAtLeast(8.5f)
+                        textAlign = if (alignLeft) Paint.Align.LEFT else Paint.Align.CENTER
+                        alpha = 210
+                    }
+                    val locX = if (alignLeft) leftX else cx
+                    val locBase = cy - (locPaint.descent() + locPaint.ascent()) / 2f
+                    canvas.drawText("📍 $city", locX, locBase, locPaint)
+                }
+            }
+            return
+        }
 
         val sep = " • "
         // Build segments: Pair(optionalIconResId, text)
@@ -228,6 +245,25 @@ object ClockCanvasRenderer {
             curX += paint.measureText(txt)
         }
         paint.textAlign = prevAlign
+
+        // Optional compact Location (city) line directly beneath the info bar on every dial!
+        if (config.showLocation) {
+            val city = weather?.cityName?.takeIf { it.isNotBlank() }
+                ?: com.chronocraft.clockwidget.weather.WeatherStore.getSettings(context).cityName
+            if (city.isNotBlank()) {
+                val locText = "📍 $city"
+                val locPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                    typeface = paint.typeface
+                    color = paint.color
+                    alpha = 195
+                    textSize = (paint.textSize * 0.78f).coerceIn(8f, 16f)
+                    textAlign = if (alignLeft) Paint.Align.LEFT else Paint.Align.CENTER
+                }
+                val locX = if (alignLeft) leftX else cx
+                val locY = pillRect.bottom + locPaint.textSize * 1.12f
+                canvas.drawText(locText, locX, locY, locPaint)
+            }
+        }
     }
 
     fun renderBackdropBitmap(
@@ -288,6 +324,25 @@ object ClockCanvasRenderer {
             canvas.clipRect(0f, 0f, width, clockHeight)
         }
         drawStyleInternal(canvas, width, clockHeight, config, palette, calendar, context, effectiveWeather, effectiveAlarm)
+        // Draw compact city label at bottom for specialty styles that do not use drawInfoBar()
+        val usesCustomLocationFooter = config.style == ClockStyle.CASIO_VINTAGE ||
+            config.style == ClockStyle.ORBIT_ARC ||
+            config.style == ClockStyle.STACKED_POSTER ||
+            config.style.renderMode == com.chronocraft.clockwidget.model.ClockRenderMode.NATIVE_ANALOG
+        if (config.showLocation && usesCustomLocationFooter) {
+            val city = (weather ?: effectiveWeather)?.cityName?.takeIf { it.isNotBlank() }
+                ?: WeatherStore.getSettings(context).cityName
+            if (city.isNotBlank()) {
+                val locPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                    typeface = resolveTypeface(context, config.infoFontStyle)
+                    color = palette.textColor
+                    alpha = 195
+                    textSize = (min(width, clockHeight) * 0.068f).coerceIn(8.5f, 15f)
+                    textAlign = Paint.Align.CENTER
+                }
+                canvas.drawText("📍 $city", width * 0.5f, clockHeight * 0.96f, locPaint)
+            }
+        }
         canvas.restore()
 
         if (appendWeeklyStrip) {

@@ -32,16 +32,19 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,11 +77,17 @@ import com.chronocraft.clockwidget.update.ReleaseInfo
 import com.chronocraft.clockwidget.update.UpdateCheckResult
 import com.chronocraft.clockwidget.update.UpdateSettings
 import com.chronocraft.clockwidget.update.UpdateStore
+import com.chronocraft.clockwidget.weather.WeatherData
+import com.chronocraft.clockwidget.weather.WeatherSettings
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
 fun UpdateTabContent(
+    weatherSettings: WeatherSettings,
+    weatherData: WeatherData?,
+    initialAvailableUpdate: ReleaseInfo? = null,
+    onWeatherSettingsUpdated: (WeatherSettings) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -89,9 +98,17 @@ fun UpdateTabContent(
     var isChecking by remember { mutableStateOf(false) }
     var isDownloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
-    var foundRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var foundRelease by remember { mutableStateOf(initialAvailableUpdate) }
     var isUpToDate by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf("Нажмите «Обновить приложение», чтобы проверить свежую версию на GitHub") }
+    var statusMessage by remember {
+        mutableStateOf(
+            if (initialAvailableUpdate?.isNewerThanInstalled == true) {
+                "Доступно новое обновление SkyDial v${initialAvailableUpdate.versionName}"
+            } else {
+                "Проверяю наличие обновлений..."
+            }
+        )
+    }
 
     var notificationsAllowed by remember {
         mutableStateOf(
@@ -117,7 +134,7 @@ fun UpdateTabContent(
                 is UpdateCheckResult.UpdateAvailable -> {
                     foundRelease = res.release
                     isUpToDate = false
-                    statusMessage = "Доступна новая версия SkyDial v${res.release.versionName}"
+                    statusMessage = "Доступно новое обновление SkyDial v${res.release.versionName}"
                     if (autoInstallIfNewer) {
                         isChecking = false
                         if (!AppUpdateManager.canInstallPackages(context)) {
@@ -127,7 +144,7 @@ fun UpdateTabContent(
                         }
                         isDownloading = true
                         downloadProgress = 0.05f
-                        statusMessage = "Скачивание SkyDial v${res.release.versionName} с GitHub..."
+                        statusMessage = "Скачивание SkyDial v${res.release.versionName}..."
                         val dl = AppUpdateManager.downloadApk(context, res.release.apkUrl) { p ->
                             downloadProgress = p
                         }
@@ -145,7 +162,7 @@ fun UpdateTabContent(
                 is UpdateCheckResult.UpToDate -> {
                     foundRelease = res.release
                     isUpToDate = true
-                    statusMessage = "Установлена актуальная версия SkyDial v${BuildConfig.VERSION_NAME}"
+                    statusMessage = "У вас установлена последняя версия SkyDial v${BuildConfig.VERSION_NAME}"
                 }
 
                 is UpdateCheckResult.Error -> {
@@ -155,6 +172,14 @@ fun UpdateTabContent(
                 }
             }
             isChecking = false
+        }
+    }
+
+    // Automatically verify update status when opening Settings so the user immediately sees
+    // "У вас установлена последняя версия" or "Доступно новое обновление"!
+    LaunchedEffect(Unit) {
+        if (initialAvailableUpdate?.isNewerThanInstalled != true) {
+            triggerCheck(autoInstallIfNewer = false)
         }
     }
 
@@ -186,25 +211,25 @@ fun UpdateTabContent(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        // Header
+        // Header: Настройки
         item {
             Column(modifier = Modifier.padding(top = 4.dp)) {
                 Text(
-                    text = "Обновление",
+                    text = "Настройки",
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Light,
                     color = Color.White,
                     letterSpacing = (-0.5).sp
                 )
                 Text(
-                    text = "Прямое обновление SkyDial из GitHub Releases",
+                    text = "Обновления, оповещения на виджете и фоновая работа",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.65f)
                 )
             }
         }
 
-        // Branded SkyDial Hero Update Card
+        // Branded SkyDial Update Hero Card
         item {
             HolographicCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp)) {
@@ -261,7 +286,8 @@ fun UpdateTabContent(
                             Text(
                                 text = statusMessage,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = DarkInk.copy(alpha = 0.82f)
+                                fontWeight = FontWeight.Medium,
+                                color = DarkInk.copy(alpha = 0.85f)
                             )
                         }
                     }
@@ -310,26 +336,28 @@ fun UpdateTabContent(
                         }
                     }
 
-                    foundRelease?.let { rel ->
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = DarkInk.copy(alpha = 0.10f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "Что нового в v${rel.versionName}:",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkInk
-                                )
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Text(
-                                    text = rel.changelog,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = DarkInk.copy(alpha = 0.84f)
-                                )
+                    if (foundRelease?.isNewerThanInstalled == true) {
+                        foundRelease?.let { rel ->
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = DarkInk.copy(alpha = 0.10f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = "Что нового в v${rel.versionName}:",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DarkInk
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = rel.changelog,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = DarkInk.copy(alpha = 0.84f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -363,7 +391,11 @@ fun UpdateTabContent(
                             )
                         } else {
                             Icon(
-                                imageVector = if (isUpToDate) Icons.Rounded.CheckCircle else Icons.Rounded.CloudDownload,
+                                imageVector = when {
+                                    foundRelease?.isNewerThanInstalled == true -> Icons.Rounded.CloudDownload
+                                    isUpToDate -> Icons.Rounded.Refresh
+                                    else -> Icons.Rounded.CheckCircle
+                                },
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -374,8 +406,7 @@ fun UpdateTabContent(
                                 isDownloading -> "Загрузка ${(downloadProgress * 100).roundToInt()}%..."
                                 isChecking -> "Проверка обновлений..."
                                 foundRelease?.isNewerThanInstalled == true -> "Установить SkyDial v${foundRelease?.versionName}"
-                                isUpToDate -> "Проверить ещё раз"
-                                else -> "Обновить приложение"
+                                else -> "Проверить обновления"
                             },
                             fontWeight = FontWeight.Bold
                         )
@@ -384,35 +415,44 @@ fun UpdateTabContent(
             }
         }
 
-        // Compact 2-column Status Strip
+        // Widget Alerts & Indicators (moved from Editor -> Формат и погода!)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                UpdateInfoTile(
-                    label = "Установлена",
-                    value = "v${BuildConfig.VERSION_NAME}",
-                    caption = "Сборка #${BuildConfig.VERSION_CODE}",
-                    accent = AuraLime,
-                    modifier = Modifier.weight(1f)
-                )
-                UpdateInfoTile(
-                    label = "Статус",
-                    value = when {
-                        isDownloading -> "${(downloadProgress * 100).roundToInt()}%"
-                        isUpToDate -> "Актуально"
-                        foundRelease?.isNewerThanInstalled == true -> "v${foundRelease?.versionName}"
-                        else -> "Готов"
-                    },
-                    caption = "GitHub Releases",
-                    accent = if (foundRelease?.isNewerThanInstalled == true) AuraCyan else AuraMint,
-                    modifier = Modifier.weight(1f)
-                )
+            AuroraGlassCard(cornerRadius = 24.dp) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Оповещения и индикаторы на виджете",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    SettingsToggleRow(
+                        title = "Погодные предупреждения",
+                        subtitle = "Гроза, штормовой ветер, метель, туман и мороз",
+                        checked = weatherSettings.enableWeatherAlerts,
+                        onCheckedChange = { onWeatherSettingsUpdated(weatherSettings.copy(enableWeatherAlerts = it)) }
+                    )
+                    SettingsToggleRow(
+                        title = "🚨 Угроза БПЛА и ракетная опасность",
+                        subtitle = "Региональные оповещения radar-russia.ru",
+                        checked = weatherSettings.enableThreatAlerts,
+                        onCheckedChange = { onWeatherSettingsUpdated(weatherSettings.copy(enableThreatAlerts = it)) }
+                    )
+                    val wlSub = when {
+                        weatherData?.vpnActive == true -> "Активен VPN — проверка белых списков недоступна"
+                        weatherData?.whitelistModeActive == true -> "Обнаружен режим «Белые списки»"
+                        else -> "Определяет ограничение мобильной сети (РФ-домены)"
+                    }
+                    SettingsToggleRow(
+                        title = "🛡️ Индикатор «Белые списки»",
+                        subtitle = wlSub,
+                        checked = weatherSettings.enableWhitelistDetect,
+                        onCheckedChange = { onWeatherSettingsUpdated(weatherSettings.copy(enableWhitelistDetect = it)) }
+                    )
+                }
             }
         }
 
-        // Clean GitHub & Push Notifications Card (no raw repo text field!)
+        // Background Permissions & GitHub Releases Card
         item {
             AuroraGlassCard(cornerRadius = 24.dp) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -461,7 +501,6 @@ fun UpdateTabContent(
                         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
                     }
 
-                    // Permission status: Push notifications
                     if (!notificationsAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         Button(
                             onClick = {
@@ -486,7 +525,6 @@ fun UpdateTabContent(
                         Spacer(modifier = Modifier.height(8.dp))
                     }
 
-                    // Permission status: Unrestricted background battery (for reliable background update pushes & clock tick)
                     if (!ignoringBattery) {
                         OutlinedButton(
                             onClick = {
@@ -557,44 +595,28 @@ fun UpdateTabContent(
 }
 
 @Composable
-private fun UpdateInfoTile(
-    label: String,
-    value: String,
-    caption: String,
-    accent: Color,
-    modifier: Modifier = Modifier
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
 ) {
-    AuroraGlassCard(cornerRadius = 20.dp, modifier = modifier) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(accent)
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.65f)
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = value,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = caption,
-                style = MaterialTheme.typography.labelSmall,
-                color = accent.copy(alpha = 0.85f)
-            )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = Color.White)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
         }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = DarkInk,
+                checkedTrackColor = AuraLime
+            )
+        )
     }
 }

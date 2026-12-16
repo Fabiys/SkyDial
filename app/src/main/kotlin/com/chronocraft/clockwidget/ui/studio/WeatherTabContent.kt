@@ -536,31 +536,12 @@ fun WeatherTabContent(
                 else -> {
                     AuroraGlassCard(cornerRadius = 22.dp) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Прогноз на месяц",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(99.dp),
-                                    color = AuraLime.copy(alpha = 0.16f),
-                                    modifier = Modifier.clickable { openExternalUrl(yandexMonthUrl) }
-                                ) {
-                                    Text(
-                                        text = "Яндекс 30 дней ↗",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = AuraLime,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "Прогноз на месяц",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
                             if (daily.isEmpty()) {
                                 Text(
                                     text = "Нажмите кнопку обновления сверху, чтобы загрузить расширенный прогноз.",
@@ -574,17 +555,6 @@ fun WeatherTabContent(
                                         HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
                                     }
                                 }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            OutlinedButton(
-                                onClick = { openExternalUrl(yandexMonthUrl) },
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, AuraLime.copy(alpha = 0.4f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = AuraLime, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Открыть календарь на 30 дней в Яндексе", color = AuraLime, style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -633,9 +603,17 @@ fun WeatherTabContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFFFFD600))
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                    listOf(
+                                        AuraLime,
+                                        com.chronocraft.clockwidget.ui.theme.AuraMint,
+                                        com.chronocraft.clockwidget.ui.theme.AuraCyan
+                                    )
+                                )
+                            )
                             .clickable { openExternalUrl(yandexRadarUrl) },
                         contentAlignment = Alignment.Center
                     ) {

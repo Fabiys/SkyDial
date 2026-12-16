@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Thunderstorm
@@ -382,7 +383,7 @@ fun ClockStudioScreen(
             DockItem("Стили", Icons.Rounded.GridView),
             DockItem("Редактор", Icons.Rounded.Tune),
             DockItem("Погода", weatherDockIcon),
-            DockItem("Обновление", Icons.Rounded.SystemUpdate)
+            DockItem("Настройки", Icons.Rounded.Settings)
         )
     }
 
@@ -412,6 +413,7 @@ fun ClockStudioScreen(
                                 use24Hour = config.use24Hour,
                                 showDate = config.showDate,
                                 showWeather = config.showWeather,
+                                showLocation = config.showLocation,
                                 showNextAlarm = config.showNextAlarm,
                                 alarmIcon = config.alarmIcon,
                                 infoFontStyle = config.infoFontStyle,
@@ -469,6 +471,14 @@ fun ClockStudioScreen(
                 )
 
                 else -> UpdateTabContent(
+                    weatherSettings = weatherSettings,
+                    weatherData = weatherData,
+                    initialAvailableUpdate = availableUpdate,
+                    onWeatherSettingsUpdated = { updated ->
+                        weatherSettings = updated
+                        WeatherStore.saveSettings(context, updated)
+                        refreshWeather(updated)
+                    },
                     onShowMessage = { msg ->
                         scope.launch { snackbarHostState.showSnackbar(msg) }
                     }
@@ -877,6 +887,7 @@ private fun GalleryHomeTab(
                     config.use24Hour,
                     config.showDate,
                     config.showWeather,
+                    config.showLocation,
                     config.showNextAlarm,
                     config.alarmIcon,
                     config.infoFontStyle,
@@ -888,6 +899,7 @@ private fun GalleryHomeTab(
                         use24Hour = config.use24Hour,
                         showDate = config.showDate,
                         showWeather = config.showWeather,
+                        showLocation = config.showLocation,
                         showNextAlarm = config.showNextAlarm,
                         alarmIcon = config.alarmIcon,
                         infoFontStyle = config.infoFontStyle,
@@ -1812,6 +1824,12 @@ private fun EditorStudioTab(
                         onCheckedChange = { onConfigChange(config.copy(showWeather = it)) }
                     )
                     EditorToggleRow(
+                        title = "Местоположение (город)",
+                        subtitle = "Показывать название города под циферблатом",
+                        checked = config.showLocation,
+                        onCheckedChange = { onConfigChange(config.copy(showLocation = it)) }
+                    )
+                    EditorToggleRow(
                         title = "Погода на неделю (7 дней)",
                         subtitle = "Добавляет ленту прогноза под датой и погодой на любом виджете",
                         checked = config.showWeeklyWeather,
@@ -1878,43 +1896,6 @@ private fun EditorStudioTab(
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
-                }
-            }
-        }
-
-        // Alert & Whitelist Toggles moved cleanly into Editor -> Плашка
-        item {
-            AuroraGlassCard(cornerRadius = 24.dp) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Оповещения и индикаторы на виджете",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                    EditorToggleRow(
-                        title = "Погодные предупреждения",
-                        subtitle = "Гроза, штормовой ветер, метель, туман и мороз",
-                        checked = weatherSettings.enableWeatherAlerts,
-                        onCheckedChange = { onWeatherSettingsUpdated(weatherSettings.copy(enableWeatherAlerts = it)) }
-                    )
-                    EditorToggleRow(
-                        title = "🚨 Угроза БПЛА и ракетная опасность",
-                        subtitle = "Региональные оповещения radar-russia.ru",
-                        checked = weatherSettings.enableThreatAlerts,
-                        onCheckedChange = { onWeatherSettingsUpdated(weatherSettings.copy(enableThreatAlerts = it)) }
-                    )
-                    val wlSub = when {
-                        weather?.vpnActive == true -> "Активен VPN — проверка белых списков недоступна"
-                        weather?.whitelistModeActive == true -> "Обнаружен режим «Белые списки»"
-                        else -> "Определяет ограничение мобильной сети (РФ-домены)"
-                    }
-                    EditorToggleRow(
-                        title = "🛡️ Индикатор «Белые списки»",
-                        subtitle = wlSub,
-                        checked = weatherSettings.enableWhitelistDetect,
-                        onCheckedChange = { onWeatherSettingsUpdated(weatherSettings.copy(enableWhitelistDetect = it)) }
-                    )
                 }
             }
         }

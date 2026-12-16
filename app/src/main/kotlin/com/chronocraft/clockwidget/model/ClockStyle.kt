@@ -659,6 +659,7 @@ data class ClockWidgetConfig(
     val use24Hour: Boolean = true,
     val showDate: Boolean = true,
     val showWeather: Boolean = true,
+    val showLocation: Boolean = true,
     val showWeeklyWeather: Boolean = false,
     val showNextAlarm: Boolean = true,
     val alarmIcon: AlarmIconStyle = AlarmIconStyle.ALARM_CLOCK,
@@ -715,6 +716,7 @@ data class ClockWidgetConfig(
             put("use24Hour", use24Hour)
             put("showDate", showDate)
             put("showWeather", showWeather)
+            put("showLocation", showLocation)
             put("showWeeklyWeather", showWeeklyWeather)
             put("showNextAlarm", showNextAlarm)
             put("alarmIcon", alarmIcon.name)
@@ -769,6 +771,7 @@ data class ClockWidgetConfig(
                     use24Hour = json.optBoolean("use24Hour", true),
                     showDate = json.optBoolean("showDate", true),
                     showWeather = json.optBoolean("showWeather", true),
+                    showLocation = json.optBoolean("showLocation", true),
                     showWeeklyWeather = json.optBoolean("showWeeklyWeather", style.defaultShowWeekly),
                     showNextAlarm = json.optBoolean("showNextAlarm", true),
                     alarmIcon = alarmIcon,
