@@ -132,7 +132,8 @@ object ClockCanvasRenderer {
         fullDate: Boolean = false,
         prefix: String = "",
         alignLeft: Boolean = false,
-        leftX: Float = 0f
+        leftX: Float = 0f,
+        safeBottom: Float = Float.NaN
     ) {
         // Always apply the user's chosen info-bar font (date, weather, alarm)
         paint.typeface = resolveTypeface(context, config.infoFontStyle)
@@ -155,32 +156,39 @@ object ClockCanvasRenderer {
             } else it
         }?.let { if (uppercase) it.uppercase(ruLocale) else it }
 
+        val cityLabel = if (config.showLocation) {
+            (weather?.cityName?.takeIf { it.isNotBlank() }
+                ?: com.chronocraft.clockwidget.weather.WeatherStore.getSettings(context).cityName)
+                .takeIf { it.isNotBlank() }
+        } else null
+
         if (dateText == null && weatherText == null && alarmText == null) {
             // Even if date/weather/alarm are all hidden, still draw location if enabled
-            if (config.showLocation) {
-                val city = weather?.cityName?.takeIf { it.isNotBlank() }
-                    ?: com.chronocraft.clockwidget.weather.WeatherStore.getSettings(context).cityName
-                if (city.isNotBlank()) {
-                    val locPaint = Paint(paint).apply {
-                        if (config.locationTextColor != 0) color = config.locationTextColor
-                        textSize = (paint.textSize * 0.85f * config.locationScale).coerceIn(8f, paint.textSize * 1.65f)
-                        textAlign = if (alignLeft) Paint.Align.LEFT else Paint.Align.CENTER
-                        alpha = if (config.locationTextColor != 0) 255 else 215
-                    }
-                    val locX = if (alignLeft) leftX else cx
-                    val locBase = cy - (locPaint.descent() + locPaint.ascent()) / 2f
-                    if (config.locationBgAlpha > 0.01f) {
-                        val tw = locPaint.measureText(city)
-                        val padX = locPaint.textSize * 0.65f
-                        val padY = locPaint.textSize * 0.35f
-                        val lLeft = if (alignLeft) locX - padX * 0.5f else locX - tw / 2f - padX
-                        val bgRect = RectF(lLeft, cy - locPaint.textSize * 0.55f - padY, lLeft + tw + padX * 2f, cy + locPaint.textSize * 0.55f + padY)
-                        canvas.drawRoundRect(bgRect, bgRect.height() / 2f, bgRect.height() / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = config.infoBgColor.withAlphaFraction(config.locationBgAlpha)
-                        })
-                    }
-                    canvas.drawText(city, locX, locBase, locPaint)
+            if (cityLabel != null) {
+                val locPaint = Paint(paint).apply {
+                    if (config.locationTextColor != 0) color = config.locationTextColor
+                    textSize = (paint.textSize * 0.82f * config.locationScale).coerceIn(8f, paint.textSize * 1.45f)
+                    textAlign = if (alignLeft) Paint.Align.LEFT else Paint.Align.CENTER
+                    alpha = if (config.locationTextColor != 0) 255 else 215
                 }
+                fitTextSize(locPaint, cityLabel, maxWidth * 0.88f, 7.5f)
+                val locX = if (alignLeft) leftX else cx
+                val locPillH = if (config.locationBgAlpha > 0.01f) locPaint.textSize * 1.48f else locPaint.textSize * 1.05f
+                var locCenterY = cy
+                if (!safeBottom.isNaN() && locCenterY + locPillH * 0.5f > safeBottom) {
+                    locCenterY = safeBottom - locPillH * 0.5f
+                }
+                val locBase = locCenterY - (locPaint.descent() + locPaint.ascent()) / 2f
+                if (config.locationBgAlpha > 0.01f) {
+                    val tw = locPaint.measureText(cityLabel)
+                    val padX = locPaint.textSize * 0.60f
+                    val lLeft = if (alignLeft) locX - padX * 0.5f else locX - tw / 2f - padX
+                    val bgRect = RectF(lLeft, locCenterY - locPillH / 2f, lLeft + tw + padX * 2f, locCenterY + locPillH / 2f)
+                    canvas.drawRoundRect(bgRect, locPillH / 2f, locPillH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = config.infoBgColor.withAlphaFraction(config.locationBgAlpha)
+                    })
+                }
+                canvas.drawText(cityLabel, locX, locBase, locPaint)
             }
             return
         }
@@ -205,6 +213,11 @@ object ClockCanvasRenderer {
             return total
         }
 
+        // Slightly compact info bar when city label is also displayed so both sit comfortably inside the card
+        if (cityLabel != null) {
+            paint.textSize = (paint.textSize * 0.92f).coerceAtLeast(8f)
+        }
+
         // Auto-fit to maxWidth
         val availTextW = maxWidth * 0.90f
         val curW = measureTotalWidth(paint)
@@ -212,12 +225,46 @@ object ClockCanvasRenderer {
             paint.textSize = (paint.textSize * (availTextW / curW)).coerceAtLeast(8f)
         }
         val finalW = measureTotalWidth(paint)
-        val padH = paint.textSize * 0.85f
-        val pillH = paint.textSize * 1.82f
+        val padH = paint.textSize * 0.78f
+        val pillH = paint.textSize * (if (cityLabel != null) 1.50f else 1.72f)
         val pillW = (finalW + padH * 2f).coerceAtMost(maxWidth)
 
+        // Pre-calculate optional city label dimensions so we can center and clamp the combined stack inside the card
+        var locPaint: Paint? = null
+        var locBlockH = 0f
+        var locGap = 0f
+        if (cityLabel != null) {
+            val lp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                typeface = paint.typeface
+                color = if (config.locationTextColor != 0) config.locationTextColor else paint.color
+                alpha = if (config.locationTextColor != 0) 255 else 205
+                textSize = (paint.textSize * 0.78f * config.locationScale).coerceIn(7.5f, paint.textSize * 1.35f)
+                textAlign = if (alignLeft) Paint.Align.LEFT else Paint.Align.CENTER
+            }
+            fitTextSize(lp, cityLabel, maxWidth * 0.88f, 7.5f)
+            locPaint = lp
+            locBlockH = if (config.locationBgAlpha > 0.01f) lp.textSize * 1.45f else lp.textSize * 1.05f
+            locGap = if (config.infoBgAlpha > 0.01f || config.locationBgAlpha > 0.01f) lp.textSize * 0.40f else lp.textSize * 0.30f
+        }
+
+        // Effective visual bottom of info row (tighter when no pill background is drawn)
+        val infoHalfH = if (config.infoBgAlpha > 0.01f) pillH * 0.5f else paint.textSize * 0.56f
+        var infoCy = if (cityLabel != null) {
+            cy - (locGap + locBlockH) * 0.38f
+        } else {
+            cy
+        }
+        val stackBottom = if (cityLabel != null) {
+            infoCy + infoHalfH + locGap + locBlockH
+        } else {
+            infoCy + infoHalfH
+        }
+        if (!safeBottom.isNaN() && stackBottom > safeBottom) {
+            infoCy -= (stackBottom - safeBottom)
+        }
+
         val pillLeft = if (alignLeft) leftX - padH * 0.5f else cx - pillW / 2f
-        val pillRect = RectF(pillLeft, cy - pillH / 2f, pillLeft + pillW, cy + pillH / 2f)
+        val pillRect = RectF(pillLeft, infoCy - pillH / 2f, pillLeft + pillW, infoCy + pillH / 2f)
 
         if (config.infoBgAlpha > 0.01f) {
             val pillRadius = (config.infoCornerRadiusDp / 36f) * (pillH * 0.5f)
@@ -232,7 +279,7 @@ object ClockCanvasRenderer {
         val iconSz = paint.textSize * 1.08f
         val iconGap = paint.textSize * 0.25f
         val sepW = paint.measureText(sep)
-        val baseline = cy - (paint.descent() + paint.ascent()) / 2f
+        val baseline = infoCy - (paint.descent() + paint.ascent()) / 2f
 
         var curX = if (alignLeft) leftX else cx - finalW / 2f
         segments.forEachIndexed { idx, (iconRes, txt) ->
@@ -246,7 +293,7 @@ object ClockCanvasRenderer {
                     context = context,
                     resId = iconRes,
                     left = curX,
-                    top = cy - iconSz * 0.52f,
+                    top = infoCy - iconSz * 0.52f,
                     sizePx = iconSz,
                     tintColor = paint.color
                 )
@@ -257,33 +304,21 @@ object ClockCanvasRenderer {
         }
         paint.textAlign = prevAlign
 
-        // Optional customizable Location (city) line directly beneath the info bar (no pin emoji!)
-        if (config.showLocation) {
-            val city = weather?.cityName?.takeIf { it.isNotBlank() }
-                ?: com.chronocraft.clockwidget.weather.WeatherStore.getSettings(context).cityName
-            if (city.isNotBlank()) {
-                val locPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                    typeface = paint.typeface
-                    color = if (config.locationTextColor != 0) config.locationTextColor else paint.color
-                    alpha = if (config.locationTextColor != 0) 255 else 205
-                    textSize = (paint.textSize * 0.82f * config.locationScale).coerceIn(8f, paint.textSize * 1.60f)
-                    textAlign = if (alignLeft) Paint.Align.LEFT else Paint.Align.CENTER
-                }
-                val locX = if (alignLeft) leftX else cx
-                val locCenterY = pillRect.bottom + locPaint.textSize * 0.92f
-                val locY = locCenterY - (locPaint.descent() + locPaint.ascent()) / 2f
-                if (config.locationBgAlpha > 0.01f) {
-                    val tw = locPaint.measureText(city)
-                    val padX = locPaint.textSize * 0.65f
-                    val pillH2 = locPaint.textSize * 1.55f
-                    val lLeft = if (alignLeft) locX - padX * 0.5f else locX - tw / 2f - padX
-                    val bgRect = RectF(lLeft, locCenterY - pillH2 / 2f, lLeft + tw + padX * 2f, locCenterY + pillH2 / 2f)
-                    canvas.drawRoundRect(bgRect, pillH2 / 2f, pillH2 / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = config.infoBgColor.withAlphaFraction(config.locationBgAlpha)
-                    })
-                }
-                canvas.drawText(city, locX, locY, locPaint)
+        // Optional customizable Location (city) line cleanly seated inside the card beneath the info bar
+        if (cityLabel != null && locPaint != null) {
+            val locX = if (alignLeft) leftX else cx
+            val locCenterY = infoCy + infoHalfH + locGap + locBlockH * 0.5f
+            val locY = locCenterY - (locPaint.descent() + locPaint.ascent()) / 2f
+            if (config.locationBgAlpha > 0.01f) {
+                val tw = locPaint.measureText(cityLabel)
+                val padX = locPaint.textSize * 0.60f
+                val lLeft = if (alignLeft) locX - padX * 0.5f else locX - tw / 2f - padX
+                val bgRect = RectF(lLeft, locCenterY - locBlockH / 2f, lLeft + tw + padX * 2f, locCenterY + locBlockH / 2f)
+                canvas.drawRoundRect(bgRect, locBlockH / 2f, locBlockH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = config.infoBgColor.withAlphaFraction(config.locationBgAlpha)
+                })
             }
+            canvas.drawText(cityLabel, locX, locY, locPaint)
         }
     }
 
@@ -338,18 +373,17 @@ object ClockCanvasRenderer {
         }
 
         val appendWeeklyStrip = config.showWeeklyWeather
-        val clockHeight = if (appendWeeklyStrip) height * 0.67f else height
+        val clockHeight = if (appendWeeklyStrip) height * 0.65f else height
 
         canvas.save()
         if (appendWeeklyStrip) {
             canvas.clipRect(0f, 0f, width, clockHeight)
         }
         drawStyleInternal(canvas, width, clockHeight, config, palette, calendar, context, effectiveWeather, effectiveAlarm)
-        // Draw compact city label at bottom for specialty styles that do not use drawInfoBar()
+        // Draw compact city label cleanly inside the card bottom for specialty styles that do not use drawInfoBar()
         val usesCustomLocationFooter = config.style == ClockStyle.CASIO_VINTAGE ||
             config.style == ClockStyle.ORBIT_ARC ||
-            config.style == ClockStyle.STACKED_POSTER ||
-            config.style.renderMode == com.chronocraft.clockwidget.model.ClockRenderMode.NATIVE_ANALOG
+            config.style == ClockStyle.STACKED_POSTER
         if (config.showLocation && usesCustomLocationFooter) {
             val city = (weather ?: effectiveWeather)?.cityName?.takeIf { it.isNotBlank() }
                 ?: WeatherStore.getSettings(context).cityName
@@ -357,16 +391,17 @@ object ClockCanvasRenderer {
                 val locPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                     typeface = resolveTypeface(context, config.infoFontStyle)
                     color = if (config.locationTextColor != 0) config.locationTextColor else palette.textColor
-                    alpha = if (config.locationTextColor != 0) 255 else 205
-                    textSize = (min(width, clockHeight) * 0.085f * config.locationScale).coerceIn(10f, clockHeight * 0.16f)
+                    alpha = if (config.locationTextColor != 0) 255 else 210
+                    textSize = (min(width, clockHeight) * 0.074f * config.locationScale).coerceIn(8.5f, clockHeight * 0.13f)
                     textAlign = Paint.Align.CENTER
                 }
-                val locCenterY = clockHeight * 0.94f
+                fitTextSize(locPaint, city, width * 0.84f, 7.5f)
+                val locCenterY = clockHeight * 0.895f
                 val locY = locCenterY - (locPaint.descent() + locPaint.ascent()) / 2f
                 if (config.locationBgAlpha > 0.01f) {
                     val tw = locPaint.measureText(city)
-                    val padX = locPaint.textSize * 0.65f
-                    val pillH2 = locPaint.textSize * 1.5f
+                    val padX = locPaint.textSize * 0.60f
+                    val pillH2 = locPaint.textSize * 1.45f
                     val bgRect = RectF(width * 0.5f - tw / 2f - padX, locCenterY - pillH2 / 2f, width * 0.5f + tw / 2f + padX, locCenterY + pillH2 / 2f)
                     canvas.drawRoundRect(bgRect, pillH2 / 2f, pillH2 / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = config.infoBgColor.withAlphaFraction(config.locationBgAlpha)
@@ -378,11 +413,12 @@ object ClockCanvasRenderer {
         canvas.restore()
 
         if (appendWeeklyStrip) {
+            val cardPad = min(width, clockHeight) * 0.03f
             val stripRect = RectF(
-                width * 0.03f,
-                clockHeight + height * 0.025f,
-                width * 0.97f,
-                height * 0.985f
+                cardPad,
+                clockHeight + height * 0.012f,
+                width - cardPad,
+                height - cardPad
             )
             drawWeeklyForecastStrip(
                 canvas = canvas,
@@ -550,15 +586,27 @@ object ClockCanvasRenderer {
         val infoTf = resolveTypeface(context, config.infoFontStyle)
         val colW = rect.width() / days.size
         val h = rect.height()
-        val textCol = if (config.weeklyTextColor != 0) config.weeklyTextColor else palette.textColor
+        val textCol = if (config.weeklyTextColor != 0) {
+            config.weeklyTextColor
+        } else if (drawCardBg && config.weeklyBgAlpha > 0.25f) {
+            val bgLum = (Color.red(config.weeklyBgColor) * 0.299f + Color.green(config.weeklyBgColor) * 0.587f + Color.blue(config.weeklyBgColor) * 0.114f) / 255f
+            val txtLum = (Color.red(palette.textColor) * 0.299f + Color.green(palette.textColor) * 0.587f + Color.blue(palette.textColor) * 0.114f) / 255f
+            when {
+                bgLum < 0.45f && txtLum < 0.45f -> Color.WHITE
+                bgLum > 0.60f && txtLum > 0.60f -> 0xFF14161D.toInt()
+                else -> palette.textColor
+            }
+        } else {
+            palette.textColor
+        }
         val accentCol = palette.accentColor
-        val showMinTemp = h >= 64f
+        val showMinTemp = h >= 58f
 
-        // Crisp proportional text sizes (no tiny 16px cap!) with subpixel rendering
-        val daySize = min(h * (if (showMinTemp) 0.175f else 0.23f), colW * 0.28f).coerceAtLeast(9f)
-        val iconSize = min(h * (if (showMinTemp) 0.26f else 0.34f), colW * 0.40f).coerceAtLeast(11f)
-        val maxSize = min(h * (if (showMinTemp) 0.195f else 0.25f), colW * 0.30f).coerceAtLeast(9.5f)
-        val minSize = min(h * 0.15f, colW * 0.24f).coerceAtLeast(8.5f)
+        // Crisp proportional text sizes with subpixel rendering
+        val daySize = min(h * (if (showMinTemp) 0.165f else 0.22f), colW * 0.28f).coerceAtLeast(8.5f)
+        val iconSize = min(h * (if (showMinTemp) 0.24f else 0.32f), colW * 0.38f).coerceAtLeast(10.5f)
+        val maxSize = min(h * (if (showMinTemp) 0.185f else 0.24f), colW * 0.29f).coerceAtLeast(9f)
+        val minSize = min(h * 0.145f, colW * 0.23f).coerceAtLeast(8f)
 
         val dayPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             typeface = infoTf
@@ -579,12 +627,12 @@ object ClockCanvasRenderer {
             typeface = infoTf
             textAlign = Paint.Align.CENTER
             textSize = minSize
-            color = textCol.withAlphaFraction(0.65f)
+            color = textCol.withAlphaFraction(0.68f)
         }
 
         val cellPadX = colW * 0.08f
-        val cellPadY = h * 0.04f
-        val cellCorner = (config.weeklyCornerRadiusDp / 36f) * min(colW * 0.50f, h * 0.45f)
+        val cellPadY = h * 0.06f
+        val cellCorner = (config.weeklyCornerRadiusDp / 36f) * min(colW * 0.46f, h * 0.40f)
 
         days.forEachIndexed { idx, day ->
             val cx = rect.left + colW * (idx + 0.5f)
@@ -594,41 +642,48 @@ object ClockCanvasRenderer {
                 rect.left + colW * (idx + 1) - cellPadX,
                 rect.bottom - cellPadY
             )
-            // Customizable pill behind every day (0% opacity = completely transparent)
+            // Avoid double-layering background alpha when outer card is already drawn; highlight today cleanly
             if (config.weeklyBgAlpha > 0.01f) {
-                val cellBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (idx == 0) {
-                        blendColors(config.weeklyBgColor, accentCol, 0.28f)
-                            .withAlphaFraction((config.weeklyBgAlpha + 0.14f).coerceIn(0f, 1f))
-                    } else {
-                        config.weeklyBgColor.withAlphaFraction(config.weeklyBgAlpha)
+                if (!drawCardBg) {
+                    val cellBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = if (idx == 0) {
+                            blendColors(config.weeklyBgColor, accentCol, 0.28f)
+                                .withAlphaFraction((config.weeklyBgAlpha + 0.14f).coerceIn(0f, 1f))
+                        } else {
+                            config.weeklyBgColor.withAlphaFraction(config.weeklyBgAlpha)
+                        }
                     }
+                    canvas.drawRoundRect(cellRect, cellCorner, cellCorner, cellBgPaint)
+                } else if (idx == 0) {
+                    val todayBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = accentCol.withAlphaFraction(0.18f)
+                    }
+                    canvas.drawRoundRect(cellRect, cellCorner, cellCorner, todayBgPaint)
                 }
-                canvas.drawRoundRect(cellRect, cellCorner, cellCorner, cellBgPaint)
                 if (idx == 0) {
                     val borderP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         style = Paint.Style.STROKE
                         strokeWidth = 1.4f
-                        color = accentCol.withAlphaFraction(0.45f)
+                        color = accentCol.withAlphaFraction(0.48f)
                     }
                     canvas.drawRoundRect(cellRect, cellCorner, cellCorner, borderP)
                 }
             }
 
             val innerH = cellRect.height()
-            dayPaint.color = if (idx == 0) accentCol else textCol.withAlphaFraction(0.78f)
-            val dayY = cellRect.top + innerH * (if (showMinTemp) 0.23f else 0.29f)
-            canvas.drawText(day.dayLabel, cx, dayY, dayPaint)
+            dayPaint.color = if (idx == 0) accentCol else textCol.withAlphaFraction(0.80f)
+            val dayCy = cellRect.top + innerH * (if (showMinTemp) 0.17f else 0.22f)
+            canvas.drawText(day.dayLabel, cx, dayCy - (dayPaint.ascent() + dayPaint.descent()) / 2f, dayPaint)
 
-            val iconY = cellRect.top + innerH * (if (showMinTemp) 0.53f else 0.62f)
-            canvas.drawText(day.symbol, cx, iconY, iconPaint)
+            val iconCy = cellRect.top + innerH * (if (showMinTemp) 0.44f else 0.52f)
+            canvas.drawText(day.symbol, cx, iconCy - (iconPaint.ascent() + iconPaint.descent()) / 2f, iconPaint)
 
-            val maxY = cellRect.top + innerH * (if (showMinTemp) 0.74f else 0.89f)
-            canvas.drawText(day.maxFormatted, cx, maxY, maxPaint)
+            val maxCy = cellRect.top + innerH * (if (showMinTemp) 0.69f else 0.82f)
+            canvas.drawText(day.maxFormatted, cx, maxCy - (maxPaint.ascent() + maxPaint.descent()) / 2f, maxPaint)
 
             if (showMinTemp) {
-                val minY = cellRect.top + innerH * 0.91f
-                canvas.drawText(day.minFormatted, cx, minY, minPaint)
+                val minCy = cellRect.top + innerH * 0.87f
+                canvas.drawText(day.minFormatted, cx, minCy - (minPaint.ascent() + minPaint.descent()) / 2f, minPaint)
             }
         }
     }
@@ -768,7 +823,7 @@ object ClockCanvasRenderer {
             cy = rect.top + topH * 0.84f,
             maxWidth = w * 0.88f,
             paint = infoPaint,
-            config = config.copy(showWeather = false),
+            config = config.copy(showWeather = false, showLocation = false),
             cal = cal,
             weather = null,
             alarm = alarm,
@@ -907,7 +962,7 @@ object ClockCanvasRenderer {
                     }
                     canvas.drawRoundRect(rect, radius, radius, bg)
                 }
-                val lineY = rect.top + rect.height() * 0.66f
+                val lineY = rect.top + rect.height() * (if (config.showLocation) 0.61f else 0.66f)
                 val glowLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = palette.accentColor.withAlphaFraction(0.55f)
                     strokeWidth = 5f
@@ -1450,7 +1505,12 @@ object ClockCanvasRenderer {
             }
         }
         fitTextSize(timePaint, timeText, w * 0.84f, 18f)
-        val cy = if (subtitle != null) h * 0.43f else h * 0.52f
+        val cy = when {
+            subtitle != null && config.showLocation -> h * 0.395f
+            subtitle != null -> h * 0.43f
+            config.showLocation -> h * 0.45f
+            else -> h * 0.52f
+        }
         val baseline = cy - (timePaint.descent() + timePaint.ascent()) / 2f
         canvas.drawText(timeText, w * 0.5f, baseline, timePaint)
 
@@ -1464,13 +1524,13 @@ object ClockCanvasRenderer {
             canvas.drawText(amPm, w * 0.5f + tw * 0.52f, baseline - baseSize * 0.36f, amPaint)
         }
 
-        if (subtitle != null) {
+        if (subtitle != null || config.showLocation) {
             val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = palette.accentColor
                 textSize = (min(w, h) * 0.105f * config.scale).coerceIn(11f, h * 0.14f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.77f, w * 0.88f, datePaint, config, cal, weather, alarm, uppercase = false, fullDate = w > h * 1.65f)
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.77f, w * 0.88f, datePaint, config, cal, weather, alarm, uppercase = false, fullDate = w > h * 1.65f, safeBottom = h * 0.915f)
         }
     }
 
@@ -1535,7 +1595,7 @@ object ClockCanvasRenderer {
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 letterSpacing = 0.06f
             }
-            drawInfoBar(canvas, context, w * 0.5f, (leftTile.bottom + outer.bottom) * 0.5f, outer.width() * 0.88f, datePaint, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, w * 0.5f, (leftTile.bottom + outer.bottom) * 0.5f, outer.width() * 0.88f, datePaint, config, cal, weather, alarm, uppercase = true, safeBottom = outer.bottom - outer.height() * 0.055f)
         }
     }
 
@@ -1574,7 +1634,7 @@ object ClockCanvasRenderer {
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 letterSpacing = 0.05f
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.77f, w * 0.82f, datePaint, config, cal, weather, alarm, uppercase = true, prefix = "// ")
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.77f, w * 0.82f, datePaint, config, cal, weather, alarm, uppercase = true, prefix = "// ", safeBottom = h * 0.915f)
         }
     }
 
@@ -1605,7 +1665,7 @@ object ClockCanvasRenderer {
                 typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
                 letterSpacing = 0.04f
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.76f, w * 0.86f, datePaint, config, cal, weather, alarm, uppercase = false, fullDate = w > h * 1.65f)
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.76f, w * 0.86f, datePaint, config, cal, weather, alarm, uppercase = false, fullDate = w > h * 1.65f, safeBottom = h * 0.915f)
         }
     }
 
@@ -1651,7 +1711,7 @@ object ClockCanvasRenderer {
                 letterSpacing = 0.06f
                 setShadowLayer(8f, 0f, 0f, palette.accentColor)
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, datePaint, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, datePaint, config, cal, weather, alarm, uppercase = true, safeBottom = h * 0.915f)
         }
     }
 
@@ -1677,9 +1737,10 @@ object ClockCanvasRenderer {
         }
 
         val hasSideBlock = (config.showDate || weather != null || alarm != null)
+        val locShift = if (config.showLocation) 0.045f else 0f
         val cx = if (hasSideBlock && w > h * 1.15f) w * 0.38f else w * 0.52f
-        val hBase = h * 0.34f - (hourPaint.descent() + hourPaint.ascent()) / 2f
-        val mBase = h * 0.69f - (minPaint.descent() + minPaint.ascent()) / 2f
+        val hBase = h * (0.34f - locShift) - (hourPaint.descent() + hourPaint.ascent()) / 2f
+        val mBase = h * (0.69f - locShift * 1.3f) - (minPaint.descent() + minPaint.ascent()) / 2f
         canvas.drawText(hh, cx, hBase, hourPaint)
         canvas.drawText(mm, cx, mBase, minPaint)
 
@@ -1692,25 +1753,29 @@ object ClockCanvasRenderer {
                 val rx = w * 0.76f
                 val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = palette.textColor.withAlphaFraction(0.78f)
-                    textSize = (h * 0.105f * config.scale).coerceIn(10f, h * 0.135f)
+                    textSize = (h * 0.100f * config.scale).coerceIn(9.5f, h * 0.13f)
                     typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                     letterSpacing = 0.08f
                     textAlign = Paint.Align.CENTER
                 }
                 val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = palette.accentColor
-                    textSize = (h * 0.21f * config.scale).coerceIn(16f, h * 0.25f)
+                    textSize = (h * 0.20f * config.scale).coerceIn(15f, h * 0.24f)
                     typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
                 }
                 if (config.showDate) {
-                    canvas.drawText(dayName, rx, h * 0.24f, subPaint)
-                    canvas.drawText(dayNum, rx, h * 0.45f, numPaint)
-                    canvas.drawText(monthName, rx, h * 0.60f, subPaint)
+                    canvas.drawText(dayName, rx, h * (0.24f - locShift * 0.7f), subPaint)
+                    canvas.drawText(dayNum, rx, h * (0.44f - locShift * 0.9f), numPaint)
+                    canvas.drawText(monthName, rx, h * (0.58f - locShift), subPaint)
                 }
                 val infoLines = listOfNotNull(weather?.shortWidgetBadge, alarm)
                 infoLines.forEachIndexed { idx, txt ->
-                    val wy = if (config.showDate) h * (0.76f + idx * 0.14f) else h * (0.44f + idx * 0.18f)
+                    val wy = if (config.showDate) {
+                        h * ((0.73f - locShift) + idx * (if (config.showLocation) 0.125f else 0.14f))
+                    } else {
+                        h * (0.44f + idx * 0.17f)
+                    }
                     canvas.drawText(txt, rx, wy, subPaint.apply { color = palette.accentColor })
                 }
             } else {
@@ -1722,7 +1787,7 @@ object ClockCanvasRenderer {
                     letterSpacing = 0.08f
                     textAlign = Paint.Align.CENTER
                 }
-                canvas.drawText(subtitle, w * 0.52f, h * 0.91f, datePaint)
+                canvas.drawText(subtitle, w * 0.52f, h * (if (config.showLocation) 0.80f else 0.91f), datePaint)
             }
         }
     }
@@ -1761,7 +1826,7 @@ object ClockCanvasRenderer {
                 typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
                 letterSpacing = 0.12f
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.79f, w * 0.86f, datePaint, config, cal, weather, alarm, uppercase = true, fullDate = w > h * 1.7f)
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.79f, w * 0.86f, datePaint, config, cal, weather, alarm, uppercase = true, fullDate = w > h * 1.7f, safeBottom = h * 0.915f)
         }
     }
 
@@ -1953,7 +2018,7 @@ object ClockCanvasRenderer {
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 letterSpacing = 0.05f
             }
-            drawInfoBar(canvas, context, w * 0.5f, (tubeBot + outer.bottom) * 0.52f, outer.width() * 0.88f, datePaint, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, w * 0.5f, (tubeBot + outer.bottom) * 0.52f, outer.width() * 0.88f, datePaint, config, cal, weather, alarm, uppercase = true, safeBottom = outer.bottom - outer.height() * 0.055f)
         }
     }
 
@@ -2034,7 +2099,7 @@ object ClockCanvasRenderer {
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 letterSpacing = 0.05f
             }
-            drawInfoBar(canvas, context, w * 0.5f, outer.bottom - outer.height() * 0.13f, outer.width() * 0.88f, datePaint, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, w * 0.5f, outer.bottom - outer.height() * 0.13f, outer.width() * 0.88f, datePaint, config, cal, weather, alarm, uppercase = true, safeBottom = outer.bottom - outer.height() * 0.055f)
         }
     }
 
@@ -2196,7 +2261,7 @@ object ClockCanvasRenderer {
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 letterSpacing = 0.05f
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, datePaint, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, datePaint, config, cal, weather, alarm, uppercase = true, safeBottom = h * 0.915f)
         }
     }
 
@@ -2444,7 +2509,7 @@ object ClockCanvasRenderer {
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 letterSpacing = 0.04f
             }
-            drawInfoBar(canvas, context, w * 0.5f, rect.top + rect.height() * 0.81f, rect.width() * 0.86f, subPaint, config, cal, weather, alarm, uppercase = true, alignLeft = true, leftX = tx)
+            drawInfoBar(canvas, context, w * 0.5f, rect.top + rect.height() * 0.81f, rect.width() * 0.86f, subPaint, config, cal, weather, alarm, uppercase = true, alignLeft = true, leftX = tx, safeBottom = rect.bottom - rect.height() * 0.055f)
         }
     }
 
@@ -2488,7 +2553,7 @@ object ClockCanvasRenderer {
                 textSize = (min(w, h) * 0.095f * config.scale).coerceIn(9.5f, h * 0.125f)
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, sp, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, sp, config, cal, weather, alarm, uppercase = true, safeBottom = h * 0.915f)
         }
     }
 
@@ -2553,7 +2618,7 @@ object ClockCanvasRenderer {
                 textSize = (min(w, h) * 0.092f * config.scale).coerceIn(9.5f, h * 0.12f)
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, sp, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, sp, config, cal, weather, alarm, uppercase = true, safeBottom = h * 0.915f)
         }
     }
 
@@ -2591,7 +2656,7 @@ object ClockCanvasRenderer {
                 textSize = (min(w, h) * 0.095f * config.scale).coerceIn(9.5f, h * 0.125f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, sp, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, sp, config, cal, weather, alarm, uppercase = true, safeBottom = h * 0.915f)
         }
     }
 
@@ -2640,7 +2705,7 @@ object ClockCanvasRenderer {
                 textSize = (min(w, h) * 0.092f * config.scale).coerceIn(9.5f, h * 0.12f)
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.83f, w * 0.86f, sp, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.83f, w * 0.86f, sp, config, cal, weather, alarm, uppercase = true, safeBottom = h * 0.915f)
         }
     }
 
@@ -2684,7 +2749,7 @@ object ClockCanvasRenderer {
                 textSize = (min(w, h) * 0.095f * config.scale).coerceIn(9.5f, h * 0.125f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             }
-            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, sp, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, w * 0.5f, h * 0.80f, w * 0.86f, sp, config, cal, weather, alarm, uppercase = true, safeBottom = h * 0.915f)
         }
     }
 
@@ -2748,7 +2813,7 @@ object ClockCanvasRenderer {
                 textSize = (min(w, h) * 0.088f * config.scale).coerceIn(9.5f, h * 0.12f)
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
             }
-            drawInfoBar(canvas, context, w * 0.5f, rect.top + rect.height() * 0.82f, rect.width() * 0.86f, outPaint, config, cal, weather, alarm, uppercase = false, prefix = "> ", alignLeft = true, leftX = leftX)
+            drawInfoBar(canvas, context, w * 0.5f, rect.top + rect.height() * 0.82f, rect.width() * 0.86f, outPaint, config, cal, weather, alarm, uppercase = false, prefix = "> ", alignLeft = true, leftX = leftX, safeBottom = rect.bottom - rect.height() * 0.055f)
         }
     }
 
@@ -2796,7 +2861,7 @@ object ClockCanvasRenderer {
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 letterSpacing = 0.04f
             }
-            drawInfoBar(canvas, context, rect.centerX(), rect.bottom - pillPaint.textSize * 1.45f, rect.width() * 0.90f, pillPaint, config, cal, weather, alarm, uppercase = true)
+            drawInfoBar(canvas, context, rect.centerX(), rect.bottom - pillPaint.textSize * 1.45f, rect.width() * 0.90f, pillPaint, config, cal, weather, alarm, uppercase = true, safeBottom = rect.bottom - rect.height() * 0.055f)
         }
         canvas.restore()
     }
@@ -2838,7 +2903,12 @@ object ClockCanvasRenderer {
         canvas: Canvas, w: Float, h: Float, config: ClockWidgetConfig, palette: ResolvedPalette, cal: Calendar, context: Context, weather: WeatherData?, alarm: String?
     ) {
         val subtitle = composeSubtitleLine(cal, config.showDate, weather, alarm, uppercase = true)
-        val dateReserve = if (subtitle != null) min(w, h) * 0.14f else 0f
+        val dateReserve = when {
+            subtitle != null && config.showLocation -> min(w, h) * 0.22f
+            subtitle != null -> min(w, h) * 0.14f
+            config.showLocation -> min(w, h) * 0.12f
+            else -> 0f
+        }
         val availH = h - dateReserve
         val cx = w * 0.5f
         val cy = availH * 0.5f + min(w, h) * 0.02f
@@ -2874,7 +2944,7 @@ object ClockCanvasRenderer {
             canvas.restore()
         }
 
-        if (subtitle != null) {
+        if (subtitle != null || config.showLocation) {
             val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = if (config.style == ClockStyle.ANALOG_BAUHAUS || config.style == ClockStyle.ANALOG_SCALLOP) {
                     palette.backgroundColor
@@ -2886,7 +2956,8 @@ object ClockCanvasRenderer {
                 letterSpacing = 0.05f
             }
             val pillH = datePaint.textSize * 1.65f
-            drawInfoBar(canvas, context, cx, h - pillH * 0.65f, w * 0.94f, datePaint, config, cal, weather, alarm, uppercase = true)
+            val infoTargetY = if (subtitle != null && config.showLocation) h - dateReserve * 0.48f else h - pillH * 0.65f
+            drawInfoBar(canvas, context, cx, infoTargetY, w * 0.94f, datePaint, config, cal, weather, alarm, uppercase = true, safeBottom = h * 0.96f)
         }
     }
 

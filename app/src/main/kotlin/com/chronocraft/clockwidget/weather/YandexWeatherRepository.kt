@@ -35,6 +35,7 @@ object YandexWeatherRepository {
             var city = settings.cityName
             var geoId = settings.geoId
 
+            var statusNote: String? = null
             if (settings.locationMode == WeatherLocationMode.GEOLOCATION) {
                 val resolved = LocationHelper.getCurrentLocation(context)
                 if (resolved != null) {
@@ -53,10 +54,11 @@ object YandexWeatherRepository {
                         context,
                         settings.copy(lat = lat, lon = lon, cityName = city, geoId = geoId)
                     )
-                } else if (!LocationHelper.hasLocationPermission(context)) {
-                    return@withContext WeatherFetchResult.Error("Выдайте разрешение на геолокацию или выберите город вручную")
                 } else {
-                    // Try IP-based region from Yandex when GPS has no fix yet
+                    if (!LocationHelper.hasLocationPermission(context)) {
+                        statusNote = "Разрешите доступ к геолокации для точного определения местоположения"
+                    }
+                    // Fallback to IP-based region from Yandex when permission is pending or GPS has no fix yet
                     val ipGeo = resolveYandexGeoIdByIp()
                     if (ipGeo != null) {
                         geoId = ipGeo
@@ -78,11 +80,14 @@ object YandexWeatherRepository {
                     val syncedDaily = extra.dailyForecast.mapIndexed { idx, d ->
                         if (idx == 0) d.copy(conditionCode = yandexMain.conditionCode) else d
                     }
+                    val todayExtra = syncedDaily.firstOrNull()
                     yandexMain.copy(
                         feelsLikeC = extra.feelsLikeC,
                         windSpeedMs = extra.windSpeedMs,
                         humidityPercent = extra.humidityPercent,
                         pressureMm = extra.pressureMm,
+                        sunrise = yandexMain.sunrise.ifBlank { todayExtra?.sunrise.orEmpty() },
+                        sunset = yandexMain.sunset.ifBlank { todayExtra?.sunset.orEmpty() },
                         dailyForecast = syncedDaily
                     )
                 } else {
@@ -115,7 +120,7 @@ object YandexWeatherRepository {
                     vpnActive = isVpn
                 )
                 WeatherStore.saveCachedWeather(context, merged)
-                return@withContext WeatherFetchResult.Success(merged)
+                return@withContext WeatherFetchResult.Success(merged, note = statusNote)
             }
 
             // Fallback if Yandex time/sync is temporarily unreachable
@@ -141,6 +146,7 @@ object YandexWeatherRepository {
                 val (isWhitelist, isVpn) = if (settings.enableWhitelistDetect) {
                     AlertRepository.detectWhitelistMode(context)
                 } else false to false
+                val todayExtra = extra.dailyForecast.firstOrNull()
                 val fallback = WeatherData(
                     tempC = extra.fallbackTempC,
                     feelsLikeC = extra.feelsLikeC,
@@ -152,6 +158,8 @@ object YandexWeatherRepository {
                     isDay = extra.fallbackIsDay,
                     cityName = city,
                     yandexWebUrl = "https://yandex.ru/pogoda/?lat=$latStr&lon=$lonStr",
+                    sunrise = todayExtra?.sunrise.orEmpty(),
+                    sunset = todayExtra?.sunset.orEmpty(),
                     sourceLabel = "Погода (онлайн)",
                     dailyForecast = extra.dailyForecast,
                     weatherAlert = wAlert,
@@ -161,7 +169,7 @@ object YandexWeatherRepository {
                     vpnActive = isVpn
                 )
                 WeatherStore.saveCachedWeather(context, fallback)
-                return@withContext WeatherFetchResult.Success(fallback)
+                return@withContext WeatherFetchResult.Success(fallback, note = statusNote)
             }
 
             WeatherFetchResult.Error("Не удалось загрузить погоду. Проверьте подключение к интернету.")
@@ -254,8 +262,8 @@ object YandexWeatherRepository {
             val urlStr =
                 "https://api.open-meteo.com/v1/forecast?latitude=$latStr&longitude=$lonStr" +
                     "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m" +
-                    "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=16" +
-                    "&wind_speed_unit=ms"
+                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max" +
+                    "&timezone=auto&forecast_days=16&wind_speed_unit=ms"
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 5000
@@ -356,6 +364,15 @@ object YandexWeatherRepository {
         val codes = daily.optJSONArray("weather_code") ?: return emptyList()
         val maxes = daily.optJSONArray("temperature_2m_max") ?: return emptyList()
         val mins = daily.optJSONArray("temperature_2m_min") ?: return emptyList()
+        val feelsMaxes = daily.optJSONArray("apparent_temperature_max")
+        val feelsMins = daily.optJSONArray("apparent_temperature_min")
+        val sunrises = daily.optJSONArray("sunrise")
+        val sunsets = daily.optJSONArray("sunset")
+        val precipSums = daily.optJSONArray("precipitation_sum")
+        val precipProbs = daily.optJSONArray("precipitation_probability_max")
+        val windMaxes = daily.optJSONArray("wind_speed_10m_max")
+        val uvMaxes = daily.optJSONArray("uv_index_max")
+
         val ruLocale = Locale.forLanguageTag("ru-RU")
         val isoFmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val dayFmt = java.text.SimpleDateFormat("EEE", ruLocale)
@@ -370,7 +387,31 @@ object YandexWeatherRepository {
                 val cond = wmoToYandexCondition(codes.optInt(i, 2))
                 val tMax = maxes.optDouble(i, 0.0).roundToInt()
                 val tMin = mins.optDouble(i, tMax - 4.0).roundToInt()
-                add(DailyForecast(label, cond, tMax, tMin, shortDate))
+                val fMax = feelsMaxes?.optDouble(i, Double.NaN)?.takeIf { !it.isNaN() }?.roundToInt() ?: tMax
+                val fMin = feelsMins?.optDouble(i, Double.NaN)?.takeIf { !it.isNaN() }?.roundToInt() ?: tMin
+                val sunriseHm = sunrises?.optString(i, "")?.substringAfter('T', "")?.take(5).orEmpty()
+                val sunsetHm = sunsets?.optString(i, "")?.substringAfter('T', "")?.take(5).orEmpty()
+                val precipMm = precipSums?.optDouble(i, 0.0)?.takeIf { !it.isNaN() } ?: 0.0
+                val precipProb = if (precipProbs != null && !precipProbs.isNull(i)) precipProbs.optInt(i, -1) else -1
+                val windMax = windMaxes?.optDouble(i, 0.0)?.takeIf { !it.isNaN() } ?: 0.0
+                val uvMax = uvMaxes?.optDouble(i, -1.0)?.takeIf { !it.isNaN() } ?: -1.0
+                add(
+                    DailyForecast(
+                        dayLabel = label,
+                        conditionCode = cond,
+                        tempMaxC = tMax,
+                        tempMinC = tMin,
+                        dateShort = shortDate,
+                        feelsLikeMaxC = fMax,
+                        feelsLikeMinC = fMin,
+                        windSpeedMaxMs = windMax,
+                        precipitationProb = precipProb,
+                        precipitationMm = precipMm,
+                        sunrise = sunriseHm,
+                        sunset = sunsetHm,
+                        uvIndexMax = uvMax
+                    )
+                )
             }
         }
     }

@@ -13,6 +13,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,8 +40,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LocationCity
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Refresh
@@ -105,6 +111,9 @@ fun WeatherTabContent(
     val context = LocalContext.current
 
     var forecastSubTab by remember { mutableIntStateOf(0) } // 0=Завтра, 1=Неделя, 2=Месяц
+    var tomorrowExpanded by remember { mutableStateOf(false) }
+    var expandedWeekDayIndex by remember { mutableStateOf<Int?>(null) }
+    var expandedMonthDayIndex by remember { mutableStateOf<Int?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf(PopularCities.list) }
     var isSearchingCities by remember { mutableStateOf(false) }
@@ -233,13 +242,6 @@ fun WeatherTabContent(
                                         fontWeight = FontWeight.SemiBold,
                                         color = DarkInk
                                     )
-                                    if (weatherData != null && weatherData.sunrise.isNotBlank() && weatherData.sunset.isNotBlank()) {
-                                        Text(
-                                            text = "Восход ${weatherData.sunrise} • Закат ${weatherData.sunset}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = DarkInk.copy(alpha = 0.68f)
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -284,6 +286,41 @@ fun WeatherTabContent(
                         CompactHeroStat("Ветер", "${String.format(Locale.US, "%.1f", weatherData?.windSpeedMs ?: 0.0)} м/с")
                         CompactHeroStat("Влажность", "${weatherData?.humidityPercent ?: 0}%")
                         CompactHeroStat("Давление", "${weatherData?.pressureMm ?: 755} мм")
+                    }
+
+                    val todaySunrise = weatherData?.sunrise?.takeIf { it.isNotBlank() }
+                        ?: weatherData?.dailyForecast?.firstOrNull()?.sunrise.orEmpty()
+                    val todaySunset = weatherData?.sunset?.takeIf { it.isNotBlank() }
+                        ?: weatherData?.dailyForecast?.firstOrNull()?.sunset.orEmpty()
+                    if (todaySunrise.isNotBlank() || todaySunset.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(DarkInk.copy(alpha = 0.08f))
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Восход  ${todaySunrise.ifBlank { "—" }}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DarkInk
+                            )
+                            Text(
+                                text = "•",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = DarkInk.copy(alpha = 0.45f)
+                            )
+                            Text(
+                                text = "Закат  ${todaySunset.ifBlank { "—" }}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DarkInk
+                            )
+                        }
                     }
                 }
             }
@@ -448,13 +485,33 @@ fun WeatherTabContent(
                 0 -> {
                     val tomorrow = daily.getOrNull(1)
                     AuroraGlassCard(cornerRadius = 22.dp) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = "Прогноз на завтра",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = tomorrow != null) { tomorrowExpanded = !tomorrowExpanded }
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Прогноз на завтра",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                if (tomorrow != null) {
+                                    Icon(
+                                        imageVector = if (tomorrowExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = if (tomorrowExpanded) "Свернуть" else "Подробнее",
+                                        tint = Color.White.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                             if (tomorrow != null) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -494,6 +551,13 @@ fun WeatherTabContent(
                                         )
                                     }
                                 }
+                                AnimatedVisibility(
+                                    visible = tomorrowExpanded,
+                                    enter = expandVertically() + fadeIn(),
+                                    exit = shrinkVertically() + fadeOut()
+                                ) {
+                                    DailyForecastDetailsPanel(day = tomorrow)
+                                }
                             } else {
                                 Text(
                                     text = "Нажмите кнопку обновления сверху, чтобы загрузить прогноз на завтра.",
@@ -523,7 +587,20 @@ fun WeatherTabContent(
                                 )
                             } else {
                                 week.forEachIndexed { idx, day ->
-                                    ForecastDayRow(day = day, index = idx)
+                                    val expanded = expandedWeekDayIndex == idx
+                                    ForecastDayRow(
+                                        day = day,
+                                        index = idx,
+                                        expanded = expanded,
+                                        onClick = { expandedWeekDayIndex = if (expanded) null else idx }
+                                    )
+                                    AnimatedVisibility(
+                                        visible = expanded,
+                                        enter = expandVertically() + fadeIn(),
+                                        exit = shrinkVertically() + fadeOut()
+                                    ) {
+                                        DailyForecastDetailsPanel(day = day)
+                                    }
                                     if (idx < week.lastIndex) {
                                         HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                                     }
@@ -550,7 +627,20 @@ fun WeatherTabContent(
                                 )
                             } else {
                                 daily.forEachIndexed { idx, day ->
-                                    ForecastDayRow(day = day, index = idx)
+                                    val expanded = expandedMonthDayIndex == idx
+                                    ForecastDayRow(
+                                        day = day,
+                                        index = idx,
+                                        expanded = expanded,
+                                        onClick = { expandedMonthDayIndex = if (expanded) null else idx }
+                                    )
+                                    AnimatedVisibility(
+                                        visible = expanded,
+                                        enter = expandVertically() + fadeIn(),
+                                        exit = shrinkVertically() + fadeOut()
+                                    ) {
+                                        DailyForecastDetailsPanel(day = day)
+                                    }
                                     if (idx < daily.lastIndex) {
                                         HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
                                     }
@@ -579,7 +669,7 @@ fun WeatherTabContent(
                                 color = Color.White
                             )
                             Text(
-                                text = "📍 ${weatherData?.cityName ?: weatherSettings.cityName} (${String.format(Locale.US, "%.2f", weatherSettings.lat)}°, ${String.format(Locale.US, "%.2f", weatherSettings.lon)}°)",
+                                text = "${weatherData?.cityName ?: weatherSettings.cityName} (${String.format(Locale.US, "%.2f", weatherSettings.lat)}°, ${String.format(Locale.US, "%.2f", weatherSettings.lon)}°)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.65f)
                             )
@@ -617,18 +707,12 @@ fun WeatherTabContent(
                             .clickable { openExternalUrl(yandexRadarUrl) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = DarkInk, modifier = Modifier.size(16.dp))
-                            Text(
-                                text = "Открыть полную карту в Яндекс.Погоде",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkInk
-                            )
-                        }
+                        Text(
+                            text = "Открыть полную карту в Яндекс.Погоде",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkInk
+                        )
                     }
                 }
             }
@@ -989,7 +1073,12 @@ private fun CompactHeroStat(label: String, value: String) {
 }
 
 @Composable
-private fun ForecastDayRow(day: DailyForecast, index: Int) {
+private fun ForecastDayRow(
+    day: DailyForecast,
+    index: Int,
+    expanded: Boolean = false,
+    onClick: () -> Unit = {}
+) {
     val labelText = when (index) {
         0 -> "Сегодня"
         1 -> "Завтра"
@@ -998,11 +1087,13 @@ private fun ForecastDayRow(day: DailyForecast, index: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(vertical = 6.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.width(86.dp)) {
+        Column(modifier = Modifier.width(80.dp)) {
             Text(
                 text = labelText,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1031,7 +1122,10 @@ private fun ForecastDayRow(day: DailyForecast, index: Int) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Text(
                 text = day.maxFormatted,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1043,7 +1137,114 @@ private fun ForecastDayRow(day: DailyForecast, index: Int) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.52f)
             )
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.50f),
+                modifier = Modifier.size(18.dp)
+            )
         }
+    }
+}
+
+@Composable
+private fun DailyForecastDetailsPanel(day: DailyForecast) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White.copy(alpha = 0.06f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 6.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                DetailMetricCell(
+                    label = "Ощущается",
+                    value = "${day.feelsMaxFormatted} / ${day.feelsMinFormatted}",
+                    modifier = Modifier.weight(1f)
+                )
+                DetailMetricCell(
+                    label = "Ветер",
+                    value = "до ${String.format(Locale.US, "%.1f", day.windSpeedMaxMs)} м/с",
+                    modifier = Modifier.weight(1f)
+                )
+                val precipVal = when {
+                    day.precipitationProb >= 0 && day.precipitationMm > 0.05 ->
+                        "${day.precipitationProb}% (${String.format(Locale.US, "%.1f", day.precipitationMm)} мм)"
+                    day.precipitationProb >= 0 -> "${day.precipitationProb}%"
+                    day.precipitationMm > 0.05 -> "${String.format(Locale.US, "%.1f", day.precipitationMm)} мм"
+                    else -> "Без осадков"
+                }
+                DetailMetricCell(
+                    label = "Осадки",
+                    value = precipVal,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (day.sunrise.isNotBlank() || day.sunset.isNotBlank() || day.uvIndexMax >= 0.0) {
+                HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (day.sunrise.isNotBlank()) {
+                        DetailMetricCell(
+                            label = "Восход",
+                            value = day.sunrise,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (day.sunset.isNotBlank()) {
+                        DetailMetricCell(
+                            label = "Закат",
+                            value = day.sunset,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (day.uvIndexMax >= 0.0) {
+                        DetailMetricCell(
+                            label = "УФ-индекс",
+                            value = String.format(Locale.US, "%.1f", day.uvIndexMax),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailMetricCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.55f),
+            maxLines = 1
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

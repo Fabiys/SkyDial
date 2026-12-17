@@ -36,7 +36,7 @@ object PopularCities {
 }
 
 data class WeatherSettings(
-    val locationMode: WeatherLocationMode = WeatherLocationMode.MANUAL_CITY,
+    val locationMode: WeatherLocationMode = WeatherLocationMode.GEOLOCATION,
     val cityName: String = "Москва",
     val lat: Double = 55.7558,
     val lon: Double = 37.6173,
@@ -64,7 +64,7 @@ data class WeatherSettings(
             return try {
                 val j = JSONObject(raw)
                 val mode = WeatherLocationMode.entries.firstOrNull { it.name == j.optString("locationMode") }
-                    ?: WeatherLocationMode.MANUAL_CITY
+                    ?: WeatherLocationMode.GEOLOCATION
                 WeatherSettings(
                     locationMode = mode,
                     cityName = j.optString("cityName", "Москва").ifBlank { "Москва" },
@@ -88,7 +88,15 @@ data class DailyForecast(
     val conditionCode: String,
     val tempMaxC: Int,
     val tempMinC: Int,
-    val dateShort: String = ""
+    val dateShort: String = "",
+    val feelsLikeMaxC: Int = tempMaxC,
+    val feelsLikeMinC: Int = tempMinC,
+    val windSpeedMaxMs: Double = 0.0,
+    val precipitationProb: Int = -1,
+    val precipitationMm: Double = 0.0,
+    val sunrise: String = "",
+    val sunset: String = "",
+    val uvIndexMax: Double = -1.0
 ) {
     val symbol: String
         get() = WeatherData.conditionToSymbol(conditionCode, isDay = true)
@@ -102,22 +110,48 @@ data class DailyForecast(
     val minFormatted: String
         get() = if (tempMinC > 0) "+$tempMinC°" else "$tempMinC°"
 
+    val feelsMaxFormatted: String
+        get() = if (feelsLikeMaxC > 0) "+$feelsLikeMaxC°" else "$feelsLikeMaxC°"
+
+    val feelsMinFormatted: String
+        get() = if (feelsLikeMinC > 0) "+$feelsLikeMinC°" else "$feelsLikeMinC°"
+
     fun toJsonObj(): JSONObject = JSONObject().apply {
         put("dayLabel", dayLabel)
         put("conditionCode", conditionCode)
         put("tempMaxC", tempMaxC)
         put("tempMinC", tempMinC)
         put("dateShort", dateShort)
+        put("feelsLikeMaxC", feelsLikeMaxC)
+        put("feelsLikeMinC", feelsLikeMinC)
+        put("windSpeedMaxMs", windSpeedMaxMs)
+        put("precipitationProb", precipitationProb)
+        put("precipitationMm", precipitationMm)
+        put("sunrise", sunrise)
+        put("sunset", sunset)
+        put("uvIndexMax", uvIndexMax)
     }
 
     companion object {
-        fun fromJsonObj(j: JSONObject): DailyForecast = DailyForecast(
-            dayLabel = j.optString("dayLabel", "Пн"),
-            conditionCode = j.optString("conditionCode", "partly-cloudy"),
-            tempMaxC = j.optInt("tempMaxC", 0),
-            tempMinC = j.optInt("tempMinC", -2),
-            dateShort = j.optString("dateShort", "")
-        )
+        fun fromJsonObj(j: JSONObject): DailyForecast {
+            val tMax = j.optInt("tempMaxC", 0)
+            val tMin = j.optInt("tempMinC", -2)
+            return DailyForecast(
+                dayLabel = j.optString("dayLabel", "Пн"),
+                conditionCode = j.optString("conditionCode", "partly-cloudy"),
+                tempMaxC = tMax,
+                tempMinC = tMin,
+                dateShort = j.optString("dateShort", ""),
+                feelsLikeMaxC = j.optInt("feelsLikeMaxC", tMax),
+                feelsLikeMinC = j.optInt("feelsLikeMinC", tMin),
+                windSpeedMaxMs = j.optDouble("windSpeedMaxMs", 0.0),
+                precipitationProb = j.optInt("precipitationProb", -1),
+                precipitationMm = j.optDouble("precipitationMm", 0.0),
+                sunrise = j.optString("sunrise", ""),
+                sunset = j.optString("sunset", ""),
+                uvIndexMax = j.optDouble("uvIndexMax", -1.0)
+            )
+        }
     }
 }
 
